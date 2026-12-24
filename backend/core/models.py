@@ -44,3 +44,60 @@ class EmployeeProfile(models.Model):
     permissions = models.JSONField(default=list)
     must_change_password = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+class Category(models.Model):
+    name = models.CharField(max_length=100)
+    active = models.BooleanField(default=True)
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(models.functions.Lower("name"), name="catalog_category_name_ci")]
+
+class Unit(models.Model):
+    code = models.CharField(max_length=15, unique=True)
+    name = models.CharField(max_length=80)
+    allows_decimal = models.BooleanField(default=False)
+    active = models.BooleanField(default=True)
+    class Meta:
+        ordering = ["code"]
+
+class Product(models.Model):
+    reference = models.CharField(max_length=80, unique=True)
+    name = models.CharField(max_length=180)
+    category = models.ForeignKey(Category, on_delete=models.PROTECT)
+    unit = models.ForeignKey(Unit, on_delete=models.PROTECT)
+    description = models.CharField(max_length=500, blank=True)
+    purchase_price = models.DecimalField(max_digits=14, decimal_places=0, null=True, blank=True)
+    sale_price = models.DecimalField(max_digits=14, decimal_places=0, null=True, blank=True)
+    low_stock_threshold = models.DecimalField(max_digits=18, decimal_places=6, default=0)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    class Meta:
+        ordering = ["name","id"]
+        constraints = [
+            models.UniqueConstraint(models.functions.Lower("name"), name="catalog_product_name_ci"),
+            models.CheckConstraint(condition=models.Q(purchase_price__gte=0)|models.Q(purchase_price__isnull=True),name="catalog_product_purchase_nonnegative"),
+            models.CheckConstraint(condition=models.Q(sale_price__gte=0)|models.Q(sale_price__isnull=True),name="catalog_product_sale_nonnegative"),
+            models.CheckConstraint(condition=models.Q(low_stock_threshold__gte=0),name="catalog_product_threshold_nonnegative"),
+        ]
+
+class Packaging(models.Model):
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="packagings")
+    name = models.CharField(max_length=60)
+    factor = models.DecimalField(max_digits=18, decimal_places=6)
+    sale_price = models.DecimalField(max_digits=14, decimal_places=0, null=True, blank=True)
+    active = models.BooleanField(default=True)
+    class Meta:
+        ordering = ["-factor","id"]
+        constraints = [
+            models.UniqueConstraint(models.functions.Lower("name"), models.F("product"), name="catalog_packaging_name_ci"),
+            models.CheckConstraint(condition=models.Q(factor__gt=0),name="catalog_packaging_factor_positive"),
+            models.CheckConstraint(condition=models.Q(sale_price__gte=0)|models.Q(sale_price__isnull=True),name="catalog_packaging_sale_nonnegative"),
+        ]
+
+class CatalogBarcode(models.Model):
+    code = models.CharField(max_length=80, unique=True)
+    product = models.OneToOneField(Product, null=True, blank=True, on_delete=models.CASCADE, related_name="barcode_record")
+    packaging = models.OneToOneField(Packaging, null=True, blank=True, on_delete=models.CASCADE, related_name="barcode_record")
+    class Meta:
+        constraints = [models.CheckConstraint(condition=(models.Q(product__isnull=False, packaging__isnull=True)|models.Q(product__isnull=True,packaging__isnull=False)),name="catalog_barcode_exactly_one_target")]

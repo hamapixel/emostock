@@ -1,5 +1,5 @@
 from django.urls import path
-from core import views, employees
+from core import views, employees, catalog
 urlpatterns = [
     path("api/health/", views.health),
     path("api/bootstrap/", views.bootstrap),
@@ -14,4 +14,15 @@ urlpatterns = [
     path("api/employees/<int:user_id>/password/", employees.employee_reset),
     path("api/branding/", views.branding_update),
     path("api/logo/", views.logo),
+    path("api/catalog/options/", catalog.options),
+    path("api/catalog/categories/", catalog.categories),
+    path("api/catalog/categories/<int:pk>/", catalog.category_update),
+    path("api/catalog/units/", catalog.units),
+    path("api/catalog/units/<int:pk>/", catalog.unit_update),
+    path("api/catalog/products/", catalog.products),
+    path("api/catalog/products/<int:pk>/", catalog.product_detail),
+    path("api/catalog/products/<int:pk>/status/", catalog.product_status),
+    path("api/catalog/bulk/", catalog.bulk),
+    path("api/catalog/template/", catalog.template),
+    path("api/catalog/excel-preview/", catalog.excel_preview),
 ]
