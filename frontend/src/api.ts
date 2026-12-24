@@ -1,6 +1,6 @@
 export interface Brand { app_name:string; company_name:string; phone?:string; address?:string; logo_url:string|null }
-export interface User { username:string; name:string; role:string }
-export interface Challenge {stage:'enroll'|'verify'; secret?:string|null}
+export interface User { username:string; name:string; role:string; is_owner:boolean; permissions:string[] }
+export interface Challenge {stage:'enroll'|'verify'|'password_change'; secret?:string|null}
 export interface Bootstrap {branding:Brand; user:User|null; challenge?:Challenge}
 function csrf(){return document.cookie.split('; ').find(c=>c.startsWith('csrftoken='))?.split('=').slice(1).join('=') || ''}
 export async function api<T>(path:string, data?:Record<string,unknown>|FormData):Promise<T>{
