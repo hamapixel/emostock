@@ -1,0 +1,30 @@
+# Feuille de route
+
+## Principes permanents
+- Une seule entreprise par installation, plusieurs utilisateurs par permissions. Aucun abonnement ni SaaS.
+- Interface professionnelle : tableaux desktop, cartes mobile, formulaires horizontaux avec icônes, recherche instantanée, pagination serveur, filtres, détails par opération, mode clair/sombre/auto, confirmations.
+- Nom/logo modifiables ; en-têtes de documents importables et polices lisibles, impression A4/A5, auteur et utilisateur connecté imprimeur distincts.
+- Transactions décimales exactes, opérations idempotentes, stock par dépôt/unité et journal d'audit.
+
+| Phase | Périmètre |
+|---|---|
+| P01 | Fondation, login propriétaire TOTP, UI, identité |
+| P02 | Utilisateurs, rôles, droits, audit |
+| P03 | Produits, catégories, unités, conditionnements, ajout multiligne, import vérifié |
+| P04 | Dépôts, entrées/sorties, transferts, inventaires, alertes |
+| P05 | Fournisseurs, commandes, réceptions, achats, dettes |
+| P06 | Caisse par vendeur, ouverture, clôture, dépenses |
+| P07 | POS réel, panier, création rapide client/produit, ventes, factures |
+| P08 | Devis/proformas, transformation unique en vente |
+| P09 | Fiche client, dettes par facture, règlements, reçus |
+| P10 | Retours complets/partiels, état, remboursements, avoirs |
+| P11 | Surveillance vendeur, rapports PDF/Excel, notifications |
+| P12 | Personnalisation documentaire complète, PWA, sauvegardes, tests, production |
+
+## Règles de recette métier
+- Proforma ou commande sans mouvement de stock ; réception validée augmente une fois le stock ; vente validée le réduit une seule fois.
+- 1 carton = 100 PCS, 1 PQ = 12 PCS (configurables par produit) : 100 => 1 carton, 200 => 2 cartons, 105 et 108 => PCS, 24 => 2 PQ, 13 => PCS. Pas de décomposition ; montant inchangé.
+- Une facture a son propre reliquat et ses paiements. Un remboursement de crédit antérieur augmente l'encaissement du vendeur payeur, pas son chiffre d'affaires ni une nouvelle vente.
+- Propriétaire : ventes, montants encaissés, crédits payés, proformas, factures payées/partielles/impayées, retours et caisses par vendeur, aujourd'hui/hier/avant-hier/période, recherche, détails.
+- Retour : quantité cumulée limitée à la vente, bon état disponible, défectueux non vendable ; réduction de dette/remboursement et avoir.
+- Tests à chaque phase, validation du propriétaire avant fusion.
