@@ -8,11 +8,14 @@ import pyotp
 from cryptography.fernet import InvalidToken
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.hashers import check_password, make_password
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 from django.http import JsonResponse, HttpResponse
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
-from .models import Branding, OwnerSecurity, AuditEvent
+from .models import Branding, OwnerSecurity, AuditEvent, EmployeeProfile
+from .permissions import user_permissions
 from .security import throttle, cipher, matching_step
 
 def error(message, status=400):
@@ -39,7 +42,10 @@ def brand_data(b, private=False):
     return data
 
 def user_data(u):
-    return {"username": u.get_username(), "name": u.get_full_name() or u.get_username(), "role": "Propriétaire" if u.is_superuser else "Employé"}
+    profile = getattr(u, "employee", None)
+    return {"username": u.get_username(), "name": u.get_full_name() or u.get_username(),
+            "role": "Propriétaire" if u.is_superuser else profile.get_role_display() if profile else "Employé",
+            "is_owner": u.is_superuser, "permissions": user_permissions(u)}
 
 def pending(request):
     value = request.session.get("pending_auth")
@@ -81,10 +87,26 @@ def password_login(request):
     if not throttle("ip", ip, limit=60) or not throttle("login", username.casefold()):
         return error("Trop de tentatives. Réessayez dans 15 minutes.", 429)
     u = authenticate(request, username=username, password=password)
-    if not u or not u.is_active or not u.is_superuser:
+    if not u or not u.is_active:
         return error("Identifiant ou mot de passe incorrect.", 401)
+    if not u.is_superuser:
+        profile = EmployeeProfile.objects.filter(user=u).first()
+        if not profile:
+            return error("Identifiant ou mot de passe incorrect.", 401)
+        request.session.cycle_key()
+        if profile.must_change_password:
+            request.session["pending_auth"] = {"uid": u.pk, "at": time.time(), "stage": "password_change", "password_hash": u.password}
+            response = JsonResponse({"challenge": {"stage": "password_change"}})
+            response["Cache-Control"] = "no-store"
+            return response
+        request.session.pop("pending_auth", None)
+        login(request, u, backend="django.contrib.auth.backends.ModelBackend")
+        AuditEvent.objects.create(actor=u, action="auth.login")
+        response = JsonResponse({"user": user_data(u), "recovery_codes": []})
+        response["Cache-Control"] = "no-store"
+        return response
     request.session.cycle_key()
-    p = {"uid": u.pk, "at": time.time(), "stage": "verify"}
+    p = {"uid": u.pk, "at": time.time(), "stage": "verify", "password_hash": u.password}
     if not OwnerSecurity.objects.filter(user=u).exists():
         p.update(stage="enroll", secret=pyotp.random_base32())
     request.session["pending_auth"] = p
@@ -95,7 +117,7 @@ def password_login(request):
 @require_POST
 def verify_otp(request):
     p = pending(request)
-    if not p:
+    if not p or p.get("stage") not in ("enroll","verify"):
         return error("Vérification expirée. Reconnectez-vous.", 401)
     if not throttle("otp", p["uid"], limit=10):
         return error("Trop de tentatives. Réessayez dans 15 minutes.", 429)
@@ -106,8 +128,8 @@ def verify_otp(request):
     codes = []
     with transaction.atomic():
         u = get_user_model().objects.select_for_update().filter(pk=p["uid"], is_active=True, is_superuser=True).first()
-        if not u:
-            return error("Compte indisponible.", 401)
+        if not u or p.get("password_hash") != u.password:
+            return error("Compte indisponible ou session expirée.", 401)
         sec = OwnerSecurity.objects.select_for_update().filter(user=u).first()
         if p["stage"] == "enroll" and not sec:
             secret = p["secret"]
@@ -145,6 +167,40 @@ def verify_otp(request):
     response = JsonResponse({"user": user_data(u), "recovery_codes": codes})
     response["Cache-Control"] = "no-store"
     return response
+
+@require_POST
+def change_initial_password(request):
+    p = pending(request)
+    if not p or p.get("stage") != "password_change":
+        return error("Session expirée. Reconnectez-vous.",401)
+    if not throttle("initial_password",p["uid"],limit=12):
+        return error("Trop de tentatives. Réessayez dans 15 minutes.",429)
+    password=body(request).get("password")
+    if not isinstance(password,str) or len(password)>512:
+        return error("Mot de passe invalide.")
+    try:
+        with transaction.atomic():
+            profile=EmployeeProfile.objects.select_for_update().select_related("user").filter(user_id=p["uid"],user__is_active=True,user__is_superuser=False).first()
+            if not profile or not profile.must_change_password or profile.user.password != p.get("password_hash"):
+                return error("Session expirée. Reconnectez-vous.",401)
+            u=profile.user
+            if u.check_password(password):
+                return error("Choisissez un mot de passe différent du mot de passe temporaire.")
+            validate_password(password,u)
+            u.set_password(password)
+            u.save(update_fields=["password"])
+            profile.must_change_password=False
+            profile.save(update_fields=["must_change_password","updated_at"])
+            AuditEvent.objects.create(actor=u,action="auth.password_changed")
+            AuditEvent.objects.create(actor=u,action="auth.login")
+    except ValidationError as e:
+        return error(" ".join(e.messages))
+    request.session.pop("pending_auth",None)
+    login(request,u,backend="django.contrib.auth.backends.ModelBackend")
+    response=JsonResponse({"user":user_data(u),"recovery_codes":[]})
+    response["Cache-Control"]="no-store"
+    return response
+
 
 @require_POST
 def logout_view(request):

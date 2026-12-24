@@ -26,6 +26,21 @@ class LoginRate(models.Model):
 class AuditEvent(models.Model):
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
     action = models.CharField(max_length=60)
+    subject = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="subject_audit_events")
+    details = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
         ordering = ["-created_at"]
+
+class EmployeeProfile(models.Model):
+    class Role(models.TextChoices):
+        ADMIN = "admin", "Administrateur"
+        SELLER = "seller", "Vendeur"
+        WAREHOUSE = "warehouse", "Magasinier"
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="employee")
+    role = models.CharField(max_length=16, choices=Role.choices)
+    phone = models.CharField(max_length=30, blank=True)
+    permissions = models.JSONField(default=list)
+    must_change_password = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)

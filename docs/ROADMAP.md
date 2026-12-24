@@ -8,7 +8,7 @@
 
 | Phase | Périmètre |
 |---|---|
-| P01 | Fondation, login propriétaire TOTP, UI, identité |
+| P01 (validée) | Fondation, login propriétaire TOTP, UI, identité |
 | P02 | Utilisateurs, rôles, droits, audit |
 | P03 | Produits, catégories, unités, conditionnements, ajout multiligne, import vérifié |
 | P04 | Dépôts, entrées/sorties, transferts, inventaires, alertes |
