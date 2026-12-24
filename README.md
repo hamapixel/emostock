@@ -33,7 +33,7 @@ docker compose ps
 docker compose exec backend python manage.py createsuperuser
 ```
 
-Ouvrir **http://127.0.0.1:8085**. Choisir l'identifiant du propriétaire, puis un mot de passe robuste (12 caractères minimum). L'adresse e-mail n'est pas utilisée comme identifiant dans P01. Aucun identifiant prédéfini n'est inclus.
+Ouvrir **http://127.0.0.1:8085**. Choisir l'identifiant du propriétaire, puis un mot de passe robuste (8 caractères minimum). L'adresse e-mail n'est pas utilisée comme identifiant dans P01. Aucun identifiant prédéfini n'est inclus.
 
 Pour actualiser une branche déjà récupérée sans écraser vos modifications locales :
 
