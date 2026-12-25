@@ -275,3 +275,59 @@ class SupplierPayment(models.Model):
     class Meta:
         ordering = ["-created_at","-id"]
         constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0),name="supplier_payment_positive")]
+
+class CashSession(models.Model):
+    class Status(models.TextChoices):
+        OPEN = "open", "Ouverte"
+        CLOSED = "closed", "Clôturée"
+    request_key = models.UUIDField(unique=True)
+    reference = models.CharField(max_length=40, unique=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="cash_sessions")
+    business_date = models.DateField()
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
+    opening_amount = models.DecimalField(max_digits=14, decimal_places=0)
+    opening_note = models.CharField(max_length=240, blank=True)
+    opened_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="cash_sessions_closed")
+    counted_amount = models.DecimalField(max_digits=14, decimal_places=0, null=True)
+    expected_at_close = models.DecimalField(max_digits=14, decimal_places=0, null=True)
+    difference = models.DecimalField(max_digits=14, decimal_places=0, null=True)
+    closing_note = models.CharField(max_length=500, blank=True)
+    difference_checked_at = models.DateTimeField(null=True, blank=True)
+    difference_checked_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="cash_differences_checked")
+    class Meta:
+        ordering = ["-business_date","-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["user","business_date"],name="cash_session_user_day_unique"),
+            models.UniqueConstraint(fields=["user"],condition=models.Q(status="open"),name="cash_single_open_per_user"),
+            models.CheckConstraint(condition=models.Q(opening_amount__gte=0),name="cash_opening_positive"),
+            models.CheckConstraint(condition=models.Q(status="open",closed_at__isnull=True,closed_by__isnull=True,counted_amount__isnull=True,expected_at_close__isnull=True,difference__isnull=True)|models.Q(status="closed",closed_at__isnull=False,closed_by__isnull=False,counted_amount__gte=0,expected_at_close__gte=0,difference__isnull=False),name="cash_session_close_fields"),
+        ]
+
+class CashMovement(models.Model):
+    class Kind(models.TextChoices):
+        DEPOSIT = "deposit", "Apport de caisse"
+        WITHDRAWAL = "withdrawal", "Retrait de caisse"
+        EXPENSE = "expense", "Dépense"
+        SUPPLIER_PAYMENT = "supplier_payment", "Règlement fournisseur"
+    class Direction(models.TextChoices):
+        IN = "in", "Entrée"
+        OUT = "out", "Sortie"
+    request_key = models.UUIDField(unique=True)
+    reference = models.CharField(max_length=40, unique=True)
+    session = models.ForeignKey(CashSession, on_delete=models.PROTECT, related_name="movements")
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    direction = models.CharField(max_length=3, choices=Direction.choices)
+    method = models.CharField(max_length=12, choices=SupplierPayment.Method.choices)
+    amount = models.DecimalField(max_digits=14, decimal_places=0)
+    note = models.CharField(max_length=500)
+    supplier_payment = models.OneToOneField(SupplierPayment, on_delete=models.PROTECT, null=True, blank=True, related_name="cash_movement")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="cash_movements")
+    created_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        ordering = ["-created_at","-id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gt=0),name="cash_movement_amount_positive"),
+            models.CheckConstraint(condition=models.Q(kind="deposit",direction="in",method="cash",supplier_payment__isnull=True)|models.Q(kind="withdrawal",direction="out",method="cash",supplier_payment__isnull=True)|models.Q(kind="expense",direction="out",supplier_payment__isnull=True)|models.Q(kind="supplier_payment",direction="out",supplier_payment__isnull=False),name="cash_movement_kind_valid"),
+        ]

@@ -12,7 +12,7 @@
 | P02 (validée) | Utilisateurs, rôles, droits, audit |
 | P03 (validée) | Produits, catégories, unités, conditionnements, ajout multiligne, import vérifié |
 | P04 (validée) | Dépôts, entrées/sorties, transferts, inventaires, alertes |
-| P05 | Fournisseurs, commandes, réceptions, achats, dettes |
+| P05 (validée) | Fournisseurs, commandes, réceptions, achats, dettes |
 | P06 | Caisse par vendeur, ouverture, clôture, dépenses |
 | P07 | POS réel, panier, création rapide client/produit, ventes, factures |
 | P08 | Devis/proformas, transformation unique en vente |

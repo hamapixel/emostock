@@ -16,6 +16,7 @@ from .catalog import allowed, forbidden, amount, decimal_text as dt, str_field, 
 from .employees import paginate
 from .stock import scope, warehouse_data, as_id, fail_response, name, assign_document_reference, apply_stock
 from .views import body, error, brand, brand_data
+from .cash import record_supplier_payment
 
 K=PurchaseDocument.Kind; S=PurchaseDocument.Status
 OPEN=(S.ORDERED,S.PARTIAL)
@@ -34,7 +35,8 @@ def reference(prefix,obj):
     obj.reference=f"{prefix}-{timezone.localtime(obj.created_at).year}-{obj.pk:06d}";obj.save(update_fields=["reference"])
 
 def payment_data(p):
-    return {"id":p.pk,"reference":p.reference,"amount":dt(p.amount),"method":p.method,"method_label":p.get_method_display(),"note":p.note,"created_by":name(p.created_by),"created_at":p.created_at.isoformat()}
+    cash=getattr(p,"cash_movement",None)
+    return {"cash_reference":cash.session.reference if cash else None,"id":p.pk,"reference":p.reference,"amount":dt(p.amount),"method":p.method,"method_label":p.get_method_display(),"note":p.note,"created_by":name(p.created_by),"created_at":p.created_at.isoformat()}
 def line_data(l,show,order=False):
     row={"id":l.pk,"product_id":l.product_id,"designation":l.designation,"reference":l.product_reference,"quantity":dt(l.quantity),"unit_label":l.unit_label,"factor":dt(l.factor),"base_quantity":dt(l.base_quantity),"base_unit":l.base_unit,"order_line_id":l.order_line_id}
     if show:row.update(unit_price=dt(l.unit_price),line_total=dt(l.line_total))
@@ -55,7 +57,7 @@ def document_data(d,show,detail=False):
     if detail:
         result["lines"]=[line_data(l,show,d.kind==K.ORDER) for l in d.lines.prefetch_related("received_lines__document").order_by("id")]
         if d.kind==K.ORDER:result["receipts"]=[document_data(r,show) for r in d.receipts.select_related("supplier","warehouse","order","stock_document","created_by","reviewed_by")]
-        if show:result["payments"]=[payment_data(p) for p in d.payments.select_related("created_by")]
+        if show:result["payments"]=[payment_data(p) for p in d.payments.select_related("created_by","cash_movement__session")]
     return result
 
 def filtered_docs(request,q):
@@ -331,7 +333,7 @@ def review(request,pk):
             if action=="validate" and d.initial_payment_amount>0:
                 initial_key=uuid.uuid4()
                 p=SupplierPayment.objects.create(document=d,request_key=initial_key,reference="TMP-"+initial_key.hex,amount=d.initial_payment_amount,method=d.initial_payment_method,note="Règlement initial à la validation",created_by=request.user)
-                reference("RFF",p);d.paid=d.initial_payment_amount
+                reference("RFF",p);record_supplier_payment(p,request.user);d.paid=d.initial_payment_amount
                 log(request,"purchase.payment",{"document_id":d.pk,"payment":p.reference,"amount":dt(p.amount)})
             d.status=target;d.reviewed_by=request.user;d.reviewed_at=timezone.now();d.save()
             if action=="validate" and d.order_id:
@@ -362,6 +364,7 @@ def payment(request,pk):
             if value>d.total-d.paid:fail("Le règlement dépasse le reste à payer de cet achat.")
             p=SupplierPayment.objects.create(document=d,request_key=key,reference="TMP-"+key.hex,amount=value,method=method,note=str_field(data,"note",240,False),created_by=request.user)
             reference("RFF",p)
+            record_supplier_payment(p,request.user)
             d.paid+=value;d.save(update_fields=["paid"])
             log(request,"purchase.payment",{"document_id":d.pk,"payment":p.reference,"amount":dt(value)})
         return JsonResponse({"document":document_data(d,True,True)},status=201)

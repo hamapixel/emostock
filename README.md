@@ -32,15 +32,23 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Références lisibles ENT/SOR/TRF/INV-AAAA-000001, basées sur le numéro unique du mouvement ; les anciennes références techniques sont conservées pour la recherche.
 - Pas de suppression d'un mouvement validé ; dépôt ou produit avec stock positif ou mouvements en attente non archivable.
 
-## P05 — Achats et fournisseurs
+## P05 — Achats et fournisseurs (validée)
 
 - Fiches fournisseurs (coordonnées, archivage, achats et dettes par fournisseur).
 - Bons de commande multiligne, sans mouvement de stock ni dette ; réceptions complètes ou partielles avec suivi des quantités reçues et à recevoir.
 - Achat direct sans commande ; chaque réception est soumise à validation, qui crée une entrée de stock unique et le montant dû au fournisseur dans la même transaction.
-- Règlements complets ou partiels rattachés à un achat validé, avec historique et protection contre les paiements en double ou le dépassement du reliquat. Dès la saisie de la réception, choix Tout / Moitié / Autre / Crédit ; le règlement initial est enregistré atomiquement à la validation, par un utilisateur autorisé. Pas d’acompte avant réception ; le journal de caisse sera intégré en P06.
+- Règlements complets ou partiels rattachés à un achat validé, avec historique et protection contre les paiements en double ou le dépassement du reliquat. Dès la saisie de la réception, choix Tout / Moitié / Autre / Crédit ; le règlement initial est enregistré atomiquement à la validation, par un utilisateur autorisé. Pas d’acompte avant réception ; le journal de caisse est intégré en P06 pour les nouveaux règlements.
 - Prix unitaires FCFA par unité/conditionnement et total de ligne arrondi au franc le plus proche ; les prix et dettes sont masqués sans le droit de voir les prix d'achat.
 - Aperçus A4 avant impression des commandes et réceptions, filtres par période, dépôt, statut et recherche, pagination et cartes mobile.
 - Permissions serveur par dépôt ; le prix d’achat du catalogue n’est pas automatiquement modifié par une réception. Chaque achat conserve son prix effectif ; le dernier prix validé et son unité sont proposés lors de la saisie. Une réception issue d’une commande peut utiliser un prix réel différent du prix commandé avec autorisation.
+
+## P06 — Caisse journalière
+
+- Une caisse par utilisateur et par journée (heure de Bamako), ouverture avec fond de caisse et clôture définitive avec comptage des espèces, solde attendu et écart motivé.
+- Journal immuable des apports, retraits, dépenses et règlements fournisseurs ; écritures atomiques et idempotentes. Les sorties espèces ne peuvent pas dépasser le solde disponible.
+- Les règlements fournisseurs réalisés à partir de P06 exigent une caisse du jour ouverte ; les anciens règlements P05 restent en historique hors caisse, sans solde inventé ni reprise rétroactive. Les modes non espèces sont suivis séparément du comptage physique.
+- Propriétaire et utilisateurs autorisés : historique par vendeur et date (aujourd’hui, hier, avant-hier, période), clôture exceptionnelle motivée d’une autre caisse, vérification des écarts et notifications de caisse non clôturée.
+- Aperçu A4 du journal, auteur/imprimeur, filtres, pagination, cartes mobiles. Les ventes et les règlements clients viendront en P07/P09.
 
 ### Socle P01 conservé
 
@@ -61,7 +69,7 @@ Prérequis : Git, Python et Docker Desktop démarré.
 git clone https://github.com/hamapixel/emostock.git
 cd emostock
 git fetch origin
-git switch --track origin/feature/p05-purchases-suppliers
+git switch --track origin/feature/p06-daily-cash
 if (!(Test-Path .env)) {
     Copy-Item .env.example .env
     $secret = python -c "import secrets; print(secrets.token_urlsafe(64))"
@@ -80,11 +88,11 @@ Pour actualiser une branche déjà récupérée sans écraser vos modifications 
 ```powershell
 git status --short
 git fetch origin
-git switch feature/p05-purchases-suppliers
-git pull --ff-only origin feature/p05-purchases-suppliers
+git switch feature/p06-daily-cash
+git pull --ff-only origin feature/p06-daily-cash
 docker compose up -d --build
 git rev-parse HEAD
-git rev-parse origin/feature/p05-purchases-suppliers
+git rev-parse origin/feature/p06-daily-cash
 ```
 
 Les deux derniers SHA doivent être identiques si aucune modification locale n'est en attente. Les données PostgreSQL sont conservées dans le volume `pgdata`. Ne pas exécuter `docker compose down -v` sauf pour effacer volontairement la base.
@@ -109,7 +117,7 @@ docker compose exec backend python manage.py reset_owner_2fa NOM_UTILISATEUR
 
 Cette opération exige une confirmation et invalide les sessions pour réinscrire le propriétaire. Ne jamais partager la clé TOTP, les codes de secours, la base de données ou le fichier .env. La clé de chiffrement de la 2FA est dérivée de DJANGO_SECRET_KEY : la conserver avec les sauvegardes.
 
-## Vérifications de P01 à P05
+## Vérifications de P01 à P06
 
 - Django check, migrations et tests unitaires de connexion, CSRF, blocage, TOTP, codes de secours, permissions et personnalisation.
 - TypeScript et build Vite.

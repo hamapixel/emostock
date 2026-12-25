@@ -8,6 +8,8 @@ class PurchaseTests(TestCase):
     def setUp(self):
         self.owner=get_user_model().objects.create_superuser("owner",password="Password-123!")
         self.client.force_login(self.owner)
+        opened=self.client.post("/api/cash/open/",{"request_key":str(uuid.uuid4()),"opening_amount":"10000000"},content_type="application/json")
+        self.assertEqual(opened.status_code,201,opened.content)
         self.supplier=Supplier.objects.create(name="Fournisseur A")
         self.w=Warehouse.objects.get(name="Dépôt principal")
         self.other=Warehouse.objects.create(name="Second dépôt")
