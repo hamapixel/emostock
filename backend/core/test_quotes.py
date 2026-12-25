@@ -68,15 +68,19 @@ class QuoteTests(TestCase):
         self.assertEqual(cancelled.status_code,200,cancelled.content);self.assertEqual(cancelled.json()["quote"]["status"],"cancelled")
         self.convert(updated,400)
         self.assertFalse(Sale.objects.exists());self.assertEqual(self.stock(),1000)
-    def test_expiry_client_and_pay_above_total(self):
+    def test_no_expiry_client_and_pay_above_total(self):
         self.quote(self.payload(customer_id=None),400)
-        self.quote(self.payload(valid_until=(timezone.localdate()-timedelta(days=1)).isoformat()),400)
-        q=self.quote();Quote.objects.filter(pk=q["id"]).update(valid_until=timezone.localdate()-timedelta(days=1))
-        self.assertEqual(self.client.get("/api/quotes/?status=expired").json()["total"],1)
-        self.open();self.convert(q,400)
-        edited=self.post(f"/api/quotes/{q['id']}/",self.payload("2",version=q["version"])).json()["quote"]
-        self.convert(edited,400,payment_mode="custom",payment_amount="1201")
-        self.assertEqual(self.convert(edited,payment_mode="credit")["sale"]["balance"],"1200")
+        past=timezone.localdate()-timedelta(days=1)
+        q=self.quote(self.payload("2",valid_until=past.isoformat()))
+        self.assertIsNone(q["valid_until"])
+        # Previously recorded expiry dates are ignored, without deleting historical data.
+        Quote.objects.filter(pk=q["id"]).update(valid_until=past)
+        self.assertEqual(self.client.get("/api/quotes/?status=expired").json()["total"],0)
+        self.assertEqual(self.client.get("/api/quotes/?status=open").json()["total"],1)
+        self.assertEqual(self.client.get(f"/api/quotes/{q['id']}/").json()["quote"]["status"],"open")
+        self.open();self.convert(q,400,payment_mode="custom",payment_amount="1201")
+        self.assertEqual(self.convert(q,payment_mode="credit")["sale"]["balance"],"1200")
+        self.assertEqual(Quote.objects.get(pk=q["id"]).valid_until,past)
         self.assertFalse(CashMovement.objects.exists())
     def test_scope_and_quote_only_permission(self):
         a=self.seller("a",["quotes.manage"]);b=self.seller("b")

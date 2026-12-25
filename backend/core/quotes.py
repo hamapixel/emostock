@@ -5,7 +5,6 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q, Sum
 from django.http import JsonResponse
 from django.core.exceptions import ValidationError
-from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from .models import Quote,QuoteLine,Customer,Product,StockBalance
@@ -27,12 +26,12 @@ def query(user):
     return in_scope(user).select_related("customer","warehouse","created_by","converted_sale")
 
 def effective_status(q):
-    return "expired" if q.status==S.OPEN and q.valid_until and q.valid_until<timezone.localdate() else q.status
+    return q.status
 
 def quote_data(q,request,detail=False,editor=False):
     sale=q.converted_sale
     can_open=bool(sale and (has_permission(request.user,"sales.view_all") or (has_permission(request.user,"sales.view_own") and sale.created_by_id==request.user.pk)))
-    result={"id":q.pk,"reference":q.reference,"customer_id":q.customer_id,"customer_name":q.customer_name,"customer_phone":q.customer_phone,"customer_address":q.customer_address,"warehouse":warehouse_data(q.warehouse),"created_by":name(q.created_by),"created_at":q.created_at.isoformat(),"updated_at":q.updated_at.isoformat(),"valid_until":q.valid_until.isoformat() if q.valid_until else None,"version":q.version,"status":effective_status(q),"subtotal":dt(q.subtotal),"discount":dt(q.discount),"total":dt(q.total),"note":q.note,"sale_id":sale.pk if sale else None,"sale_reference":sale.reference if sale else None,"can_open_sale":can_open}
+    result={"id":q.pk,"reference":q.reference,"customer_id":q.customer_id,"customer_name":q.customer_name,"customer_phone":q.customer_phone,"customer_address":q.customer_address,"warehouse":warehouse_data(q.warehouse),"created_by":name(q.created_by),"created_at":q.created_at.isoformat(),"updated_at":q.updated_at.isoformat(),"valid_until":None,"version":q.version,"status":effective_status(q),"subtotal":dt(q.subtotal),"discount":dt(q.discount),"total":dt(q.total),"note":q.note,"sale_id":sale.pk if sale else None,"sale_reference":sale.reference if sale else None,"can_open_sale":can_open}
     if detail:
         lines=list(q.lines.select_related("product__unit","product__category","product__barcode_record").prefetch_related("product__packagings__barcode_record").order_by("id"))
         result["lines"]=[{"id":l.pk,"product_id":l.product_id,"packaging_id":l.packaging_id,"designation":l.designation,"reference":l.product_reference,"quantity":dt(l.quantity),"unit_label":l.unit_label,"factor":dt(l.factor),"base_quantity":dt(l.base_quantity),"base_unit":l.base_unit,"unit_price":dt(l.unit_price),"line_total":dt(l.line_total),"invoice_quantity":dt(l.invoice_quantity),"invoice_unit":l.invoice_unit,"invoice_unit_price":dt(l.invoice_unit_price)} for l in lines]
@@ -42,18 +41,9 @@ def quote_data(q,request,detail=False,editor=False):
             result["customer"]=customer_data(q.customer)
     return result
 
-def parse_day(value,label,required=False):
-    if value in (None,"") and not required:return None
-    if not isinstance(value,str) or len(value)!=10:fail(f"{label} invalide.")
-    try:d=parse_date(value)
-    except ValueError:d=None
-    if d is None:fail(f"{label} invalide.")
-    return d
-
 def filter_status(q,status):
-    today=timezone.localdate()
-    if status=="open":return q.filter(status=S.OPEN).filter(Q(valid_until__isnull=True)|Q(valid_until__gte=today))
-    if status=="expired":return q.filter(status=S.OPEN,valid_until__lt=today)
+    if status=="open":return q.filter(status=S.OPEN)
+    if status=="expired":return q.none()  # compatibility for old clients; no expiry
     if status in (S.CONVERTED,S.CANCELLED):return q.filter(status=status)
     return q
 
@@ -72,9 +62,7 @@ def values(request,data,previous=None):
     discount=amount(data.get("discount","0"),"Remise",required=True)
     if discount and not allowed(request,"sales.discount") and (not previous or discount!=previous.discount):fail("Permission de remise requise.")
     if discount>subtotal:fail("Remise supérieure au sous-total.")
-    until=parse_day(data.get("valid_until"),"Date de validité")
-    if until and until<timezone.localdate():fail("La date de validité ne peut pas être passée.")
-    return {"warehouse":warehouse,"customer":customer,"customer_name":customer.name,"customer_phone":customer.phone,"customer_address":customer.address,"subtotal":subtotal,"discount":discount,"total":subtotal-discount,"valid_until":until,"note":str_field(data,"note",500,False)},prepared
+    return {"warehouse":warehouse,"customer":customer,"customer_name":customer.name,"customer_phone":customer.phone,"customer_address":customer.address,"subtotal":subtotal,"discount":discount,"total":subtotal-discount,"note":str_field(data,"note",500,False)},prepared
 
 def check_version(q,data):
     value=data.get("version")
@@ -93,7 +81,7 @@ def documents(request):
             try:d=parse_date(request.GET.get(param,""))
             except ValueError:d=None
             if d:q=q.filter(**{lookup:d})
-        counts={"open":filter_status(q,"open").count(),"expired":filter_status(q,"expired").count(),"converted":filter_status(q,S.CONVERTED).count(),"cancelled":filter_status(q,S.CANCELLED).count()}
+        counts={"open":filter_status(q,"open").count(),"converted":filter_status(q,S.CONVERTED).count(),"cancelled":filter_status(q,S.CANCELLED).count()}
         q=filter_status(q,request.GET.get("status"));total=q.aggregate(total=Sum("total"))["total"] or Decimal(0)
         rows,meta=paginate(q,request)
         return JsonResponse({"items":[quote_data(v,request) for v in rows],"stats":{**counts,"amount":dt(total)},**meta})
@@ -171,7 +159,7 @@ def convert(request,pk):
             q=in_scope(request.user).select_for_update().filter(pk=pk).first()
             if not q:return error("Proforma introuvable.",404)
             if q.status==S.CONVERTED:return converted_result(q,request)
-            if effective_status(q)!=S.OPEN:fail("La proforma est annulée ou expirée. Modifiez sa validité si nécessaire.")
+            if effective_status(q)!=S.OPEN:fail("Cette proforma est annulée et ne peut pas être convertie.")
             check_version(q,data)
             warehouse=scope(request.user).select_for_update().filter(pk=q.warehouse_id,active=True).first()
             if not warehouse:fail("Dépôt indisponible.")

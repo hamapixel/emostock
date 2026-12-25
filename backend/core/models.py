@@ -417,6 +417,7 @@ class Quote(models.Model):
     total = models.DecimalField(max_digits=14,decimal_places=0)
     note = models.CharField(max_length=500,blank=True)
     status = models.CharField(max_length=12,choices=Status.choices,default=Status.OPEN)
+    # Legacy P08 date retained for compatibility; quotes no longer expire.
     valid_until = models.DateField(null=True,blank=True)
     version = models.PositiveIntegerField(default=1)
     converted_sale = models.OneToOneField(Sale,on_delete=models.PROTECT,null=True,blank=True,related_name="source_quote")

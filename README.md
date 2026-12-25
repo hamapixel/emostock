@@ -63,9 +63,9 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 
 ## P08 — Proformas (à valider)
 
-- Écran Proformas avec recherche, pagination, filtres vendeur/dépôt/statut/période et fiches détaillées. Création et modification plein écran à partir du même éditeur rapide que le POS (F2/F3/F4/F6/F8/F9). Un client identifié est obligatoire ; date de validité proposée à 30 jours, modifiable ou facultative.
-- Références PRO-AAAA-000001, lignes et tarifs figés, remises autorisées, conversion exacte des conditionnements, aperçu A4 avec identité du vendeur, client, validité et utilisateur imprimeur ; indication explicite qu’il ne s’agit pas d’une facture de vente.
-- Aucune réservation de stock, dette ou caisse à la création ; produits en rupture autorisés dans une proposition. Modification et annulation possibles avant conversion ; une proforma expirée doit être renouvelée avant conversion.
+- Écran Proformas avec recherche, pagination, filtres vendeur/dépôt/statut/période et fiches détaillées. Création et modification plein écran à partir du même éditeur rapide que le POS (F2/F3/F4/F6/F8/F9). Références techniques masquées dans le panier et la recherche, quantité affichée sous la désignation (« Qté dispo : 1 500 PCS »). Un client identifié est obligatoire ; les proformas n’expirent pas.
+- Références PRO-AAAA-000001, lignes et tarifs figés, remises autorisées, conversion exacte des conditionnements, aperçu A4 avec identité du vendeur, client et utilisateur imprimeur ; indication explicite qu’il ne s’agit pas d’une facture de vente.
+- Aucune réservation de stock, dette ou caisse à la création ; produits en rupture autorisés dans une proposition. Modification et annulation possibles avant conversion, sans limite de temps. Les dates de validité héritées de la première version ne bloquent plus aucune proforma.
 - Conversion en facture depuis la fiche : choix Tout/Moitié/Autre/Crédit, caisse ouverte obligatoire, vérification du stock disponible, tarifs et quantités de la proforma conservés. La conversion, la sortie et l’encaissement sont atomiques et protégés contre les doubles conversions, même sur deux requêtes différentes. La proforma reste consultable avec la référence de facture liée.
 - Les vendeurs voient leurs propres proformas dans les dépôts autorisés ; les utilisateurs disposant de la lecture globale des ventes voient aussi celles de leurs vendeurs. Les modifications s’appuient sur une version pour éviter les écrasements simultanés.
 
