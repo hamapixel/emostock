@@ -18,7 +18,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Recherche par nom/référence/code-barres, filtres, pagination, fiche détaillée et archivage sans suppression.
 - Ajout individuel et multiligne, modèle Excel (.xlsx) à deux feuilles (Produits et Conditionnements), prévisualisation/édition, validation atomique de 200 produits maximum.
 - Contrôle global des doublons et des codes-barres, PCS entiers et unités décimales ; prix d’achat masqués et tarifs contrôlés par autorisation.
-- Fonction de conversion exacte sans décomposition : 100 PCS = 1 carton, 200 = 2 cartons, 105/108 = PCS, 24 = 2 PQ, 13 = PCS. Elle sera branchée aux factures en P07/P08.
+- Fonction de conversion exacte sans décomposition : 100 PCS = 1 carton, 200 = 2 cartons, 105/108 = PCS, 24 = 2 PQ, 13 = PCS. Elle est utilisée sur les factures P07.
 - Le stock réel, les dépôts et les alertes sont disponibles en P04. Aucun stock fictif ni entrée de stock n’est créé par un import de catalogue. Une unité de base enregistrée reste stable ; l’archivage conserve les identités historiques.
 
 ## P04 — Gestion des stocks (validée)
@@ -42,13 +42,22 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Aperçus A4 avant impression des commandes et réceptions, filtres par période, dépôt, statut et recherche, pagination et cartes mobile.
 - Permissions serveur par dépôt ; le prix d’achat du catalogue n’est pas automatiquement modifié par une réception. Chaque achat conserve son prix effectif ; le dernier prix validé et son unité sont proposés lors de la saisie. Une réception issue d’une commande peut utiliser un prix réel différent du prix commandé avec autorisation.
 
-## P06 — Caisse journalière
+## P06 — Caisse journalière (validée)
 
 - Une caisse par utilisateur et par journée (heure de Bamako), ouverture avec fond de caisse et clôture définitive avec comptage des espèces, solde attendu et écart motivé.
 - Journal immuable des apports, retraits, dépenses et règlements fournisseurs ; écritures atomiques et idempotentes. Les sorties espèces ne peuvent pas dépasser le solde disponible.
 - Les règlements fournisseurs réalisés à partir de P06 exigent une caisse du jour ouverte ; les anciens règlements P05 restent en historique hors caisse, sans solde inventé ni reprise rétroactive. Les modes non espèces sont suivis séparément du comptage physique.
 - Propriétaire et utilisateurs autorisés : historique par vendeur et date (aujourd’hui, hier, avant-hier, période), clôture exceptionnelle motivée d’une autre caisse, vérification des écarts et notifications de caisse non clôturée.
-- Aperçu A4 du journal, auteur/imprimeur, filtres, pagination, cartes mobiles. Les ventes et les règlements clients viendront en P07/P09.
+- Aperçu A4 du journal, auteur/imprimeur, filtres, pagination, cartes mobiles. Les ventes sont rattachées à la caisse en P07 ; les règlements de dettes ultérieurs arrivent en P09.
+
+## P07 — Point de vente et factures (à valider)
+
+- POS responsive : catalogue paginé, recherche instantanée, lecteur de codes-barres clavier (Entrée), panier multiligne, conditionnements, stock disponible, nouveaux clients et produits sans quitter le POS. Le nouveau produit a un stock nul jusqu’à une entrée validée.
+- Prix FCFA et quantités en unités/conditionnements ; montants arrondis par ligne. Conversion exacte sur la facture (100 PCS = 1 carton), sans décomposition. Si la conversion rend le prix unitaire FCFA non entier, l’unité d’origine est conservée pour préserver le montant.
+- Caisse journalière requise, y compris pour une vente à crédit. Tout / Moitié / Autre / Crédit ; espèces, Mobile Money, virement, chèque ou autre. La monnaie rendue est calculée à l’écran mais seul le montant net encaissé alimente la caisse.
+- Facture, sortie de stock et règlement initial forment une seule transaction ; contrôle du stock réel, droits par vendeur et dépôt, clé idempotente. Pas de crédit anonyme ni de paiement supérieur au total.
+- Historique de ventes avec filtres de date, vendeur, dépôt, statut ; fiche de vente, détail de ses articles et règlements, aperçu A4 imprimable avec identité et imprimeur.
+- Fiches clients et factures payées, partielles, impayées ; reliquat indépendant par facture. Les encaissements ultérieurs sont prévus en P09, proformas P08, retours P10, bénéfices et rapports P11.
 
 ### Socle P01 conservé
 
@@ -59,7 +68,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Tableau de bord initial, sidebar rétractable, mobile responsive, thème clair/sombre/automatique.
 - Journal des connexions et modifications d'identité.
 
-Les indicateurs commerciaux ne sont pas simulés : produits, ventes, proformas, crédits, stocks et caisses arrivent dans les phases suivantes (voir [feuille de route](docs/ROADMAP.md)).
+Les indicateurs commerciaux ne sont pas simulés : les proformas, règlements ultérieurs, retours et rapports arriveront dans les phases suivantes (voir [feuille de route](docs/ROADMAP.md)).
 
 ## Démarrage local — Windows PowerShell
 
@@ -69,7 +78,7 @@ Prérequis : Git, Python et Docker Desktop démarré.
 git clone https://github.com/hamapixel/emostock.git
 cd emostock
 git fetch origin
-git switch --track origin/feature/p06-daily-cash
+git switch --track origin/feature/p07-pos-sales
 if (!(Test-Path .env)) {
     Copy-Item .env.example .env
     $secret = python -c "import secrets; print(secrets.token_urlsafe(64))"
@@ -88,11 +97,11 @@ Pour actualiser une branche déjà récupérée sans écraser vos modifications 
 ```powershell
 git status --short
 git fetch origin
-git switch feature/p06-daily-cash
-git pull --ff-only origin feature/p06-daily-cash
+git switch feature/p07-pos-sales
+git pull --ff-only origin feature/p07-pos-sales
 docker compose up -d --build
 git rev-parse HEAD
-git rev-parse origin/feature/p06-daily-cash
+git rev-parse origin/feature/p07-pos-sales
 ```
 
 Les deux derniers SHA doivent être identiques si aucune modification locale n'est en attente. Les données PostgreSQL sont conservées dans le volume `pgdata`. Ne pas exécuter `docker compose down -v` sauf pour effacer volontairement la base.
@@ -117,7 +126,7 @@ docker compose exec backend python manage.py reset_owner_2fa NOM_UTILISATEUR
 
 Cette opération exige une confirmation et invalide les sessions pour réinscrire le propriétaire. Ne jamais partager la clé TOTP, les codes de secours, la base de données ou le fichier .env. La clé de chiffrement de la 2FA est dérivée de DJANGO_SECRET_KEY : la conserver avec les sauvegardes.
 
-## Vérifications de P01 à P06
+## Vérifications de P01 à P07
 
 - Django check, migrations et tests unitaires de connexion, CSRF, blocage, TOTP, codes de secours, permissions et personnalisation.
 - TypeScript et build Vite.

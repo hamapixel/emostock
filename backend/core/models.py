@@ -311,6 +311,7 @@ class CashMovement(models.Model):
         WITHDRAWAL = "withdrawal", "Retrait de caisse"
         EXPENSE = "expense", "Dépense"
         SUPPLIER_PAYMENT = "supplier_payment", "Règlement fournisseur"
+        SALE_PAYMENT = "sale_payment", "Encaissement vente"
     class Direction(models.TextChoices):
         IN = "in", "Entrée"
         OUT = "out", "Sortie"
@@ -323,11 +324,77 @@ class CashMovement(models.Model):
     amount = models.DecimalField(max_digits=14, decimal_places=0)
     note = models.CharField(max_length=500)
     supplier_payment = models.OneToOneField(SupplierPayment, on_delete=models.PROTECT, null=True, blank=True, related_name="cash_movement")
+    sale_payment = models.OneToOneField("SalePayment", on_delete=models.PROTECT, null=True, blank=True, related_name="cash_movement")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="cash_movements")
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
         ordering = ["-created_at","-id"]
         constraints = [
             models.CheckConstraint(condition=models.Q(amount__gt=0),name="cash_movement_amount_positive"),
-            models.CheckConstraint(condition=models.Q(kind="deposit",direction="in",method="cash",supplier_payment__isnull=True)|models.Q(kind="withdrawal",direction="out",method="cash",supplier_payment__isnull=True)|models.Q(kind="expense",direction="out",supplier_payment__isnull=True)|models.Q(kind="supplier_payment",direction="out",supplier_payment__isnull=False),name="cash_movement_kind_valid"),
+            models.CheckConstraint(condition=models.Q(kind="deposit",direction="in",method="cash",supplier_payment__isnull=True,sale_payment__isnull=True)|models.Q(kind="withdrawal",direction="out",method="cash",supplier_payment__isnull=True,sale_payment__isnull=True)|models.Q(kind="expense",direction="out",supplier_payment__isnull=True,sale_payment__isnull=True)|models.Q(kind="supplier_payment",direction="out",supplier_payment__isnull=False,sale_payment__isnull=True)|models.Q(kind="sale_payment",direction="in",supplier_payment__isnull=True,sale_payment__isnull=False),name="cash_movement_kind_valid"),
         ]
+
+class Customer(models.Model):
+    reference = models.CharField(max_length=40, unique=True)
+    name = models.CharField(max_length=150)
+    phone = models.CharField(max_length=30, blank=True)
+    address = models.CharField(max_length=240, blank=True)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        ordering = ["name","id"]
+        indexes = [models.Index(fields=["name"]),models.Index(fields=["phone"])]
+
+class Sale(models.Model):
+    request_key = models.UUIDField(unique=True)
+    reference = models.CharField(max_length=40, unique=True)
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, null=True, blank=True, related_name="sales")
+    customer_name = models.CharField(max_length=150, default="Client comptoir")
+    customer_phone = models.CharField(max_length=30, blank=True)
+    customer_address = models.CharField(max_length=240, blank=True)
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT)
+    stock_document = models.OneToOneField(StockDocument, on_delete=models.PROTECT, related_name="sale")
+    session = models.ForeignKey(CashSession, on_delete=models.PROTECT, related_name="sales")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="sales_created")
+    subtotal = models.DecimalField(max_digits=14, decimal_places=0)
+    discount = models.DecimalField(max_digits=14, decimal_places=0, default=0)
+    total = models.DecimalField(max_digits=14, decimal_places=0)
+    paid = models.DecimalField(max_digits=14, decimal_places=0, default=0)
+    note = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        ordering = ["-created_at","-id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(subtotal__gte=0,discount__gte=0,total__gte=0,paid__gte=0,paid__lte=models.F("total"),total=models.F("subtotal")-models.F("discount")),name="sale_amount_valid"),
+            models.CheckConstraint(condition=models.Q(customer__isnull=False)|models.Q(paid=models.F("total")),name="sale_anonymous_no_credit"),
+        ]
+
+class SaleLine(models.Model):
+    sale = models.ForeignKey(Sale, on_delete=models.PROTECT, related_name="lines")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    designation = models.CharField(max_length=180)
+    product_reference = models.CharField(max_length=80)
+    quantity = models.DecimalField(max_digits=18, decimal_places=6)
+    unit_label = models.CharField(max_length=60)
+    factor = models.DecimalField(max_digits=18, decimal_places=6)
+    base_quantity = models.DecimalField(max_digits=18, decimal_places=6)
+    base_unit = models.CharField(max_length=15)
+    unit_price = models.DecimalField(max_digits=14, decimal_places=0)
+    line_total = models.DecimalField(max_digits=14, decimal_places=0)
+    invoice_quantity = models.DecimalField(max_digits=18, decimal_places=6)
+    invoice_unit = models.CharField(max_length=60)
+    invoice_unit_price = models.DecimalField(max_digits=14, decimal_places=0)
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(quantity__gt=0,factor__gt=0,base_quantity__gt=0,unit_price__gte=0,line_total__gte=0,invoice_quantity__gt=0,invoice_unit_price__gte=0),name="sale_line_valid")]
+
+class SalePayment(models.Model):
+    sale = models.ForeignKey(Sale, on_delete=models.PROTECT, related_name="payments")
+    request_key = models.UUIDField(unique=True)
+    reference = models.CharField(max_length=40, unique=True)
+    amount = models.DecimalField(max_digits=14, decimal_places=0)
+    method = models.CharField(max_length=12, choices=SupplierPayment.Method.choices)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        ordering = ["-created_at","-id"]
+        constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0),name="sale_payment_positive")]
