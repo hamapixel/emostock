@@ -75,3 +75,15 @@
   .stock-line { gap: 8px; padding: 10px; }
   .stock-line > .icon-button { width: 36px; height: 44px; }
 }
+
+@media screen and (max-width: 760px) {
+  .stock-modal .employee-edit-form {gap: 12px}
+  .stock-modal .stock-line {
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr) 36px;
+    align-items: end;
+  }
+  .stock-modal .stock-line > label {display: flex; flex-direction: column; gap: 5px; align-self: stretch}
+  .stock-modal .stock-line > label > .filter-select {margin-top: auto; min-height: 44px}
+  .stock-modal .stock-line > .icon-button {margin-top: 0; align-self: end}
+  .stock-modal .modal-actions > button {font-size: .85rem; padding: 10px 8px}
+}

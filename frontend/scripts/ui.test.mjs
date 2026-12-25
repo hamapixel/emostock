@@ -29,3 +29,11 @@ test('seller navigation respects assigned permissions and does not show administ
  const html=renderToStaticMarkup(createElement(m.default,{user:{username:'vendeur',name:'Test',role:'Vendeur',is_owner:false,permissions:['sales.create','cash.manage_own']},page:'pos',onNavigate:()=>{}}));
  assert.match(html,/Point de vente/);assert.match(html,/Ma caisse/);assert.match(html,/aria-current="page"/);assert.doesNotMatch(html,/Mes ventes|Proformas|Paramètres|Employés|Achats|Rapports/);
 }));
+test('document tables retain native table semantics inside a keyboard-accessible scroll region',async()=>component('DocumentPreview.tsx',m=>{
+ const value='14\u202f000\u202f000';
+ const html=renderToStaticMarkup(createElement(m.DocumentTable,{className:'document-line-table document-commercial-table'},createElement('thead',null,createElement('tr',null,createElement('th',null,'Montant (F)'))),createElement('tbody',null,createElement('tr',null,createElement('td',{className:'doc-line-number'},value)))));
+ assert.match(html,/role="region" aria-label="Tableau du document" tabindex="0"/);
+ assert.match(html,/<table class="document-line-table document-commercial-table">/);
+ assert.match(html,/<th>Montant \(F\)<\/th>/);
+ assert.ok(html.includes(value));
+}));

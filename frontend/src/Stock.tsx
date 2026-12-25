@@ -4,7 +4,7 @@ import {useEffect,useState,type FormEvent,type ReactNode} from 'react';
 import {ArrowDownToLine,ArrowUpFromLine,ArrowLeftRight,ArrowLeft,Bell,Boxes,Check,ChevronLeft,ChevronRight,ClipboardList,Eye,LoaderCircle,Package,Plus,Search,Settings2,Trash2,Warehouse as WarehouseIcon,X,Printer,Pencil,AlertTriangle} from 'lucide-react';
 import Swal from 'sweetalert2';
 import {api,type Brand,type User} from './api';
-import DocumentPreview from './DocumentPreview';
+import DocumentPreview, {DocumentTable} from './DocumentPreview';
 type Warehouse={id:number;name:string;address:string;active:boolean};
 type Product={id:number;name:string;reference:string;unit:string;allows_decimal:boolean;packagings:{id:number;name:string;factor:string}[]};
 type Balance={id:number;warehouse:Warehouse;product:{id:number;name:string;reference:string;unit:string};quantity:string;threshold:string;override:string|null;level:string};
@@ -57,7 +57,7 @@ function StockPreview({id,user,onClose}:{id:number;user:User;onClose:()=>void}){
  {d&&<><div className="document-meta-grid"><div><small>Dépôt {d.destination?'source':''}</small><strong>{d.warehouse.name}</strong>{d.warehouse.address&&<span>{d.warehouse.address}</span>}</div>{d.destination&&<div><small>Dépôt destination</small><strong>{d.destination.name}</strong>{d.destination.address&&<span>{d.destination.address}</span>}</div>}<div><small>Créé le</small><strong>{date(d.created_at)}</strong><span>Par {d.created_by}</span></div>{d.reviewed_by&&<div><small>{d.status==='rejected'?'Rejeté':'Validé'} par</small><strong>{d.reviewed_by}</strong>{d.reviewed_at&&<span>{date(d.reviewed_at)}</span>}</div>}</div>
  <div className="document-note"><strong>Motif :</strong> {d.note}{d.rejection_reason&&<p><strong>Motif du rejet :</strong> {d.rejection_reason}</p>}</div>
  {d.status!=='validated'&&<p className={'document-stock-warning '+d.status}>{d.status==='rejected'?'Mouvement rejeté : aucun changement de stock.':'En attente de validation : aucun changement de stock.'}</p>}
- <table className="document-line-table document-stock-simple"><thead><tr><th className="doc-line-index">N°</th><th>Désignation</th><th className="doc-line-number">{d.kind==='inventory'?'Qté comptée':'Qté'}</th><th>Unité</th></tr></thead><tbody>{(d.lines||[]).map((l,i)=><tr key={l.id}><td className="doc-line-index">{i+1}</td><td><strong>{l.product}</strong></td><td className="doc-line-number">{qty(l.entered_quantity)}</td><td>{l.unit_label}</td></tr>)}</tbody></table>
+ <DocumentTable className="document-line-table document-stock-simple"><thead><tr><th className="doc-line-index">N°</th><th>Désignation</th><th className="doc-line-number">{d.kind==='inventory'?'Qté comptée':'Qté'}</th><th>Unité</th></tr></thead><tbody>{(d.lines||[]).map((l,i)=><tr key={l.id}><td className="doc-line-index">{i+1}</td><td><strong>{l.product}</strong></td><td className="doc-line-number">{qty(l.entered_quantity)}</td><td>{l.unit_label}</td></tr>)}</tbody></DocumentTable>
  <p className="document-line-count">{d.lines?.length||0} ligne{(d.lines?.length||0)!==1?'s':''}</p></>}
  </DocumentPreview>
 }

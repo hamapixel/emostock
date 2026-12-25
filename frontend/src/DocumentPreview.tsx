@@ -6,6 +6,11 @@ import type {Brand} from './api';
 
 const dateTime=(value:string)=>new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'Africa/Bamako'}).format(new Date(value));
 
+/** Normal documents fit the sheet; wide tables can be scrolled without moving the whole page. */
+export function DocumentTable({className,children}:{className:string;children:ReactNode}){
+ return <div className="document-table-scroll" role="region" aria-label="Tableau du document" tabIndex={0}><table className={className}>{children}</table></div>
+}
+
 /** Reusable, isolated document preview. The same sheet is rendered and printed. */
 export default function DocumentPreview({onClose,branding,title,reference,printedBy,status,children,loading,error}:{onClose:()=>void;branding?:Brand;title:string;reference?:string;printedBy:string;status?:{label:string;kind:string};children?:ReactNode;loading:boolean;error:string}){
  const [format,setFormat]=useState<"A4"|"A5">("A4"),[formatEdited,setFormatEdited]=useState(false),[loadedHeader,setLoadedHeader]=useState<string|null>(null),[failedHeader,setFailedHeader]=useState<string|null>(null);
