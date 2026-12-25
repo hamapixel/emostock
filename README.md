@@ -100,6 +100,8 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 ## P12 — Personnalisation, sauvegardes et préparation production (à valider)
 
 - Le menu de navigation défile indépendamment du contenu ; en-tête, pied de sidebar et topbar restent visibles. Le mode POS conserve son interface plein écran.
+- POS et proformas : sélection rapide des produits en liste ou en cartes, choix mémorisé sur le navigateur, prix/unité et quantité disponible lisibles, sans changer les règles de stock et les permissions.
+- Accueil vendeur personnel : raccourcis vers les opérations autorisées, état de sa caisse, ventes, crédits, règlements et proformas par période. Le serveur limite les indicateurs aux opérations de l’utilisateur connecté ; l’accueil propriétaire reste inchangé.
 - **Mon profil**, accessible depuis le menu du compte par tout utilisateur connecté : nom, prénom, email facultatif, téléphone, identifiant/rôle en lecture seule, date de connexion et état de la 2FA. Changement de mot de passe avec ancien mot de passe, confirmation, validations Django, limitation des tentatives, audit et invalidation des autres sessions. Les réglages de sécurité et droits administratifs ne sont pas modifiables via ce profil.
 - Paramètres **Entreprise / Documents et impression / Sauvegardes** : logo, nom, coordonnées, NIF et RCCM facultatifs, en-tête importé PNG/JPEG (horizontal, 2 Mo maximum), texte de pied de page, écritures standard ou grandes, aperçu modèle.
 - Format A4/A5 portrait par défaut et choix modifiable dans chaque aperçu. Les documents continuent à afficher les références, les données métier et l’utilisateur connecté qui imprime. Pour un rapport large comportant de nombreuses colonnes, privilégier A4. Les documents réimprimés utilisent la personnalisation actuelle.
@@ -215,6 +217,7 @@ docker compose exec backend python manage.py check
 docker compose exec backend python manage.py test core
 docker compose exec frontend npm run build
 docker compose exec frontend npm run test:pwa
+docker compose exec frontend npm run test:ui
 ```
 
 La composition par défaut est un environnement de **développement local**, exposé sur 127.0.0.1. Ne pas exposer Django runserver ni Vite preview sur Internet.

@@ -19,7 +19,7 @@
 | P09 (validée) | Règlements ultérieurs, détail des dettes par facture, reçus |
 | P10 (validée) | Retours complets/partiels, état, remboursements, avoirs |
 | P11 (validée) | Tableau de bord réel, historique vendeur, valorisation indicative, marge brute, rapports imprimables/PDF et Excel, alertes |
-| P12 (à valider) | Profil personnel, défilement indépendant, personnalisation documentaire, A4/A5, PWA en ligne, sauvegardes PostgreSQL, restauration non destructive, configuration de production, CSS/JS par module, cartes mobiles harmonisées, PWA versionnée, accès LAN HTTPS optionnel |
+| P12 (à valider) | Profil personnel, défilement indépendant, personnalisation documentaire, A4/A5, PWA en ligne, sauvegardes PostgreSQL, restauration non destructive, configuration de production, CSS/JS par module, cartes mobiles harmonisées, PWA versionnée, accès LAN HTTPS optionnel, sélection produits liste/cartes, espace vendeur personnel |
 
 ## Règles de recette métier
 - Proforma ou commande sans mouvement de stock ; réception validée augmente une fois le stock ; vente validée le réduit une seule fois.

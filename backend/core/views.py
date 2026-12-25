@@ -48,6 +48,7 @@ def user_data(u):
     profile = getattr(u, "employee", None)
     return {"username": u.get_username(), "name": u.get_full_name() or u.get_username(),
             "role": "Propriétaire" if u.is_superuser else profile.get_role_display() if profile else "Employé",
+            "role_code": "owner" if u.is_superuser else profile.role if profile else "employee",
             "is_owner": u.is_superuser, "permissions": user_permissions(u)}
 
 def pending(request):

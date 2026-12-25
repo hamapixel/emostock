@@ -1,0 +1,31 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {join} from 'node:path';
+import {transform} from 'esbuild';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+async function component(relative,run){
+ const dir=await mkdtemp(fileURLToPath(new URL('../.ui-test-',import.meta.url)));
+ try{
+  const input=(await readFile(new URL('../src/'+relative,import.meta.url),'utf8')).replace(/^import\s+['"].+?\.css['"];\s*$/gm,'');
+  const {code}=await transform(input,{loader:'tsx',jsx:'automatic',format:'esm'});
+  const file=join(dir,'component.mjs');await writeFile(file,code);
+  await run(await import(pathToFileURL(file).href));
+ }finally{await rm(dir,{recursive:true,force:true})}
+}
+const items=[{id:1,name:'Ampoule longue 100 W',category:'Éclairage',stock:'Qté dispo : 1 500 PCS',price:'600 F',unit:'PCS',available:true,blocked:false},{id:2,name:'Produit épuisé',category:'Général',stock:'Qté dispo : 0 PCS',price:'500 F',unit:'PCS',available:false,blocked:true}];
+test('list and card views preserve price, units, stock and disabled products',async()=>component('components/ProductPickerResults.tsx',m=>{
+ for(const view of ['list','cards']){
+   const html=renderToStaticMarkup(createElement(m.default,{items,view,selected:0,onHover:()=>{},onSelect:()=>{}}));
+   assert.match(html,new RegExp('product-picker-'+view));assert.match(html,/Ampoule longue 100 W/);assert.match(html,/1 500 PCS/);assert.match(html,/600 F/);assert.match(html,/\/PCS/);assert.match(html,/id="pos-result-2"[^>]*disabled/);
+ }
+}));
+test('view switch reports current preference accessibly',async()=>component('components/ProductPickerResults.tsx',m=>{
+ const html=renderToStaticMarkup(createElement(m.ProductViewSwitch,{view:'cards',onChange:()=>{}}));assert.match(html,/aria-pressed="false"[^>]*title="Affichage en liste"/);assert.match(html,/aria-pressed="true"[^>]*title="Affichage en cartes"/);
+}));
+test('seller navigation respects assigned permissions and does not show administrative screens',async()=>component('components/SellerNavigation.tsx',m=>{
+ const html=renderToStaticMarkup(createElement(m.default,{user:{username:'vendeur',name:'Test',role:'Vendeur',is_owner:false,permissions:['sales.create','cash.manage_own']},page:'pos',onNavigate:()=>{}}));
+ assert.match(html,/Point de vente/);assert.match(html,/Ma caisse/);assert.match(html,/aria-current="page"/);assert.doesNotMatch(html,/Mes ventes|Proformas|Paramètres|Employés|Achats|Rapports/);
+}));
