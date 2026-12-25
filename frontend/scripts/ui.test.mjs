@@ -78,3 +78,27 @@ test('login photo is optional and decorative',async()=>component('components/Log
  const css=await readFile(new URL('../src/styles/login.css',import.meta.url),'utf8');
  assert.match(css,/\.login-backdrop img\s*\{[^}]*width:\s*100%;[^}]*height:\s*100%;[^}]*object-fit:\s*cover/);
 }));
+
+test('invoice AND debt limits reject excess, invalid or fractional FCFA',async()=>component('commercialLimits.ts',m=>{
+ assert.match(m.paymentIssue('11000','10000','invoice',true),/Maximum autorisé/);
+ assert.match(m.paymentIssue('5001','5000','debt'),/reste à payer/);
+ assert.equal(m.paymentIssue('5000','5000','debt'),'');
+ assert.equal(m.paymentIssue('0','5000','invoice',true),'');
+ for(const value of ['0','-1','1.5','1e3','', 'abc'])assert.notEqual(m.paymentIssue(value,'5000','debt'),'');
+ assert.equal(m.roundFcfaLine('0,29','50'),15);
+}));
+test('available stock is aggregated across unit and packaging rows with exact decimals',async()=>component('commercialLimits.ts',m=>{
+ const product={id:1,name:'Ampoule',stock:'100',unit:'PCS',packagings:[{id:2,factor:'12'}]};
+ const row=(quantity,pack='')=>({product,quantity,pack});
+ assert.deepEqual(m.stockExcesses([row('8','2'),row('4')]),{});
+ const shortage=m.stockExcesses([row('8','2'),row('5')])[1];
+ assert.equal(shortage.requested,'101');assert.equal(shortage.available,'100');
+ assert.match(m.stockIssue(shortage),/Demandé : 101 PCS.*Disponible : 100 PCS/);
+ const decimal={id:2,name:'Câble',stock:'0.3',unit:'M',packagings:[]};
+ assert.deepEqual(m.stockExcesses([{product:decimal,quantity:'0.1',pack:''},{product:decimal,quantity:'0.2',pack:''}]),{});
+ assert.ok(m.stockExcesses([{product:decimal,quantity:'0.300001',pack:''}])[2]);
+}));
+test('commercial validation alert is accessible and not shown for valid inputs',async()=>component('components/CommercialLimitAlert.tsx',m=>{
+ assert.equal(renderToStaticMarkup(createElement(m.default,{message:''})),'');
+ assert.match(renderToStaticMarkup(createElement(m.default,{message:'Montant trop élevé. Maximum : 5000 F.'})),/role="alert"[^>]*>.*Montant trop élevé/);
+}));

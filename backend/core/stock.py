@@ -252,7 +252,7 @@ def apply_stock(d,actor):
         if d.kind==K.TRANSFER:changes.append((bs[(d.destination_id,line.product_id)],qty))
         for balance,delta in changes:
             before=balance.quantity;after=before+delta
-            if after<0:fail(f"Stock insuffisant : {line.product.name} ({balance.warehouse.name}), disponible {dt(before)} {line.base_unit}.")
+            if after<0:fail(f"Stock insuffisant : {line.product.name} ({balance.warehouse.name}), demandé {dt(-delta)} {line.base_unit}, disponible {dt(before)} {line.base_unit}.")
             if after>=Decimal("1000000000000"):fail("Quantité maximale dépassée.")
             balance.quantity=after;balance.save()
             StockLedger.objects.create(line=line,warehouse=balance.warehouse,before=before,delta=delta,after=after)

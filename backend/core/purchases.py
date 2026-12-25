@@ -216,7 +216,7 @@ def set_initial_payment(d,data,request):
     method=data.get("payment_method")
     if method not in SupplierPayment.Method.values:fail("Mode de règlement invalide.")
     value=d.total if mode=="full" else d.total//Decimal(2) if mode=="half" else amount(data.get("payment_amount"),"Montant versé",required=True,positive=True)
-    if value<0 or value>d.total:fail("Le paiement initial dépasse le total de l’achat.")
+    if value<0 or value>d.total:fail(f"Le paiement initial dépasse le total de l’achat. Maximum autorisé : {dt(d.total)} F.")
     if mode=="half" and value==0:fail("Le montant est trop faible pour un règlement par moitié.")
     d.initial_payment_mode=mode;d.initial_payment_amount=value;d.initial_payment_method=method
     d.save(update_fields=["initial_payment_mode","initial_payment_amount","initial_payment_method"])
@@ -361,7 +361,7 @@ def payment(request,pk):
             if not d:return error("Achat validé introuvable.",404)
             previous=SupplierPayment.objects.filter(request_key=key,document=d,created_by=request.user).first()
             if previous:return JsonResponse({"document":document_data(d,True,True)})
-            if value>d.total-d.paid:fail("Le règlement dépasse le reste à payer de cet achat.")
+            if value>d.total-d.paid:fail(f"Le règlement dépasse le reste à payer de cet achat. Maximum autorisé : {dt(d.total-d.paid)} F.")
             p=SupplierPayment.objects.create(document=d,request_key=key,reference="TMP-"+key.hex,amount=value,method=method,note=str_field(data,"note",240,False),created_by=request.user)
             reference("RFF",p)
             record_supplier_payment(p,request.user)

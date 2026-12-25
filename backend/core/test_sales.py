@@ -52,6 +52,23 @@ class SaleTests(TestCase):
         CashSession.objects.filter(pk=pk).update(business_date=timezone.localdate()-timedelta(days=1))
         self.sell(self.payload(customer_id=self.c,payment_mode="credit"),400)
         self.assertEqual(StockDocument.objects.count(),0)
+    def test_overpayment_and_combined_stock_limits_are_atomic(self):
+        pk=self.open()
+        r=self.post("/api/sales/documents/",self.payload("2",customer_id=self.c,payment_mode="custom",payment_amount="1201"))
+        self.assertEqual(r.status_code,400,r.content)
+        self.assertIn("Maximum autorisé : 1200 F",r.json()["detail"])
+        lines=[{"product_id":self.p.pk,"packaging_id":self.carton.pk,"quantity":"10","unit_price":"55000"},{"product_id":self.p.pk,"quantity":"1","unit_price":"600"}]
+        r=self.post("/api/sales/documents/",self.payload(lines=lines))
+        self.assertEqual(r.status_code,400,r.content)
+        self.assertIn("demandé 1001 PCS, disponible 1000 PCS",r.json()["detail"])
+        self.assertEqual(self.stock(),1000)
+        self.assertEqual(self.get_cash(pk)["expected"],"100000")
+        self.assertEqual(Sale.objects.count(),0)
+        self.assertEqual(SalePayment.objects.count(),0)
+        self.assertEqual(StockLedger.objects.count(),0)
+        self.assertEqual(CashMovement.objects.count(),0)
+        self.assertEqual(StockDocument.objects.count(),0)
+
     def test_separate_invoices_and_payments(self):
         pk=self.open()
         a=self.sell(self.payload("10",customer_id=self.c,payment_mode="half"))

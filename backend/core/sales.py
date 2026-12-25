@@ -229,7 +229,7 @@ def finalize_sale(request,key,warehouse,customer,prepared,subtotal,discount,quan
     mode=data.get("payment_mode","full")
     if mode not in ("full","half","custom","credit"):fail("Type de paiement invalide.")
     paid=total if mode=="full" else total//Decimal(2) if mode=="half" else amount(data.get("payment_amount"),"Montant versé",required=True) if mode=="custom" else Decimal(0)
-    if paid>total:fail("Montant versé supérieur au total.")
+    if paid>total:fail(f"Montant versé supérieur au total de la facture. Maximum autorisé : {dt(total)} F.")
     if paid<total and not customer:fail("Sélectionnez un client identifié pour toute vente à crédit.")
     method=data.get("payment_method","cash")
     if paid and method not in SupplierPayment.Method.values:fail("Mode de paiement invalide.")

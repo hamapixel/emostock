@@ -123,7 +123,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - PWA : un échec ponctuel de la vérification serveur est retesté avant de signaler l'indisponibilité ; la connexion est revérifiée au retour sur l'application. L’écran de secours reste neutre pour le réseau local et la production. Pas de nouvelles écritures hors serveur.
 - Formulaire de connexion compact sur les écrans de faible hauteur, avec défilement naturel pour les étapes de sécurité et les petits écrans.
 - **Paramètres / Connexion** : le propriétaire peut choisir, remplacer ou retirer une photo de boutique en plein écran (JPEG, PNG ou WebP fixe, 5 Mo, 24 mégapixels maximum). Elle est optimisée en JPEG et ses métadonnées sont supprimées. Cette photo est visible avant authentification : ne pas importer de document confidentiel. Elle est sauvegardée dans PostgreSQL (migration 0018 additive).
-- Suivre la [recette P13](docs/RECETTE-P13.md) avant toute installation commerciale. Sur le PC de recette : 105 tests PostgreSQL (concurrence incluse), 8 tests UI et 6 tests PWA réussis ; restauration réelle validée avec contrôle des tables ventes, produits, clients et utilisateurs ; HTTPS et recette visuelle des derniers ajustements restent à confirmer.
+- Suivre la [recette P13](docs/RECETTE-P13.md) avant toute installation commerciale. Sur le PC de recette : 108 tests PostgreSQL (concurrence incluse), 10 tests UI et 6 tests PWA réussis sur la version validée du 25/12/2026 ; restauration réelle validée avec contrôle des tables ventes, produits, clients et utilisateurs ; HTTPS et recette visuelle des derniers ajustements restent à confirmer.
 
 ### Socle P01 conservé
 
@@ -136,6 +136,10 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 
 Les indicateurs commerciaux sont calculés depuis les données réelles. Voir la [feuille de route](docs/ROADMAP.md).
 
+### Contrôles de saisie commerciale
+
+Les écrans de vente, conversion de proforma, règlement client et règlement fournisseur affichent le montant maximum autorisé et bloquent les dépassements. Le POS cumule les quantités de toutes les lignes d'un même produit en unité de base, conditionnements inclus. Les proformas restent sans réservation de stock ; la conversion vérifie les disponibilités. Le serveur contrôle à nouveau les limites lors de la transaction, y compris avec plusieurs vendeurs. Les espèces reçues au comptant peuvent être supérieures au total uniquement pour calculer la monnaie à rendre : seul le montant de la facture est encaissé.
+
 ## Démarrage local — Windows PowerShell
 
 Prérequis : Git, Python et Docker Desktop démarré.
@@ -143,8 +147,7 @@ Prérequis : Git, Python et Docker Desktop démarré.
 ```powershell
 git clone https://github.com/hamapixel/emostock.git
 cd emostock
-git fetch origin
-git switch --track origin/feature/p12-documents-backups
+git switch main
 if (!(Test-Path .env)) {
     Copy-Item .env.example .env
     $secret = python -c "import secrets; print(secrets.token_urlsafe(64))"
@@ -163,11 +166,11 @@ Pour actualiser une branche déjà récupérée sans écraser vos modifications 
 ```powershell
 git status --short
 git fetch origin
-git switch feature/p12-documents-backups
-git pull --ff-only origin feature/p12-documents-backups
+git switch main
+git pull --ff-only origin main
 docker compose up -d --build
 git rev-parse HEAD
-git rev-parse origin/feature/p12-documents-backups
+git rev-parse origin/main
 ```
 
 Les deux derniers SHA doivent être identiques si aucune modification locale n'est en attente. Les données PostgreSQL sont conservées dans le volume `pgdata`. Ne pas exécuter `docker compose down -v` sauf pour effacer volontairement la base.
@@ -287,7 +290,10 @@ Utiliser un nom de domaine réellement contrôlé, HTTPS valide et une clé Djan
 docker compose -f compose.production.yaml up -d --build --wait
 docker compose -f compose.production.yaml ps
 docker compose -f compose.production.yaml logs --tail 80 backup
+docker compose -f compose.production.yaml exec backend python manage.py check --deploy
 ```
+
+Les contrôles de santé Docker vérifient aussi le frontend via l'API et le service de sauvegarde (activité récente, dernier statut réussi et existence d'une archive non vide). Un statut `unhealthy` doit déclencher une vérification des logs, pas une suppression des volumes. Un contrôle de santé n'est pas une preuve de restauration ; tester une restauration isolée et conserver une copie externe. Les avertissements Django W005/W021 (HSTS sous-domaines et préchargement) sont intentionnels pour une installation compatible réseau local ; ne les activer qu'après vérification de l'ensemble du domaine HTTPS.
 
 Le fichier de production est distinct du développement ; ne pas lancer les deux configurations simultanément sur les mêmes ports/volumes. Pour convertir une installation existante, sauvegarder puis arrêter les services de développement avant de démarrer la composition de production. Vérifier la connexion propriétaire, permissions, ventes, caisse, pièces jointes, impression, sauvegarde/restauration d'essai et comportement HTTPS sur le vrai serveur. Aucune publication publique n’est effectuée automatiquement. Les commandes de gestion sur le serveur de production doivent inclure `-f compose.production.yaml`.
 

@@ -1212,3 +1212,9 @@
   .stock-card-field { grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); gap: 6px; }
   .stock-info .profile-meta { grid-template-columns: minmax(0,1fr); }
 }
+
+/* Immediate commercial limits, including narrow touch screens. */
+.commercial-limit-alert { margin: 0; align-items: flex-start; line-height: 1.45; }
+.commercial-limit-alert svg { flex: 0 0 auto; margin-top: 1px; }
+.commercial-limit-alert span { min-width: 0; overflow-wrap: anywhere; }
+input[aria-invalid="true"], .input-wrap:has(input[aria-invalid="true"]) { border-color: var(--danger); }
