@@ -65,6 +65,12 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "sh", "/ops/backup-health.sh"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 60s
 volumes:
   pgdata:
   backup_control:

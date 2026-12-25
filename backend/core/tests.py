@@ -60,6 +60,17 @@ class FoundationTests(TestCase):
         self.assertNotEqual(sec.secret_encrypted,secret)
         self.assertEqual(cipher().decrypt(sec.secret_encrypted.encode()).decode(),secret)
         self.assertEqual(self.client.get("/api/bootstrap/").json()["user"]["username"],"owner")
+    def test_new_failed_login_abandons_previous_enrollment(self):
+        r=self.password()
+        self.assertEqual(r.status_code,200)
+        secret=r.json()["challenge"]["secret"]
+        r=self.post("/api/auth/login/", {"username":"owner","password":"incorrect"})
+        self.assertEqual(r.status_code,401)
+        self.assertNotIn("challenge",self.client.get("/api/bootstrap/").json())
+        self.assertEqual(self.post("/api/auth/verify/",{"code":pyotp.TOTP(secret).now()}).status_code,401)
+        self.assertFalse(OwnerSecurity.objects.filter(user=self.owner).exists())
+        self.assertIsNone(self.client.get("/api/bootstrap/").json()["user"])
+
     @patch("core.views.pyotp.random_base32", return_value="JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP")
     @patch("core.security.timezone.now", return_value=datetime(2026, 1, 1, 12, 0, 15, tzinfo=utc.utc))
     def test_replay_and_recovery_code_single_use(self, clock, _test_secret):

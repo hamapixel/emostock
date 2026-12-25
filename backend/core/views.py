@@ -91,6 +91,9 @@ def bootstrap(request):
 def password_login(request):
     if request.user.is_authenticated:
         return error("Déconnectez-vous avant de changer de compte.", 409)
+    # A new password submission abandons any previous unfinished login,
+    # even if these new credentials are invalid or rate-limited.
+    request.session.pop("pending_auth", None)
     d = body(request)
     username, password = d.get("username"), d.get("password")
     if not isinstance(username, str) or not isinstance(password, str) or not username.strip() or len(username)>150 or len(password)>512:
