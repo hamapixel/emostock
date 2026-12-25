@@ -122,7 +122,8 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Accès direct à **Mon profil** en bas de la barre latérale, pour tous les comptes. Installation de la PWA depuis **Paramètres / Application** (propriétaire), **Mon profil / Application** (tous les comptes) ou le menu du compte ; les instructions du navigateur sont proposées lorsque le bouton d’installation native n’est pas disponible.
 - PWA : un échec ponctuel de la vérification serveur est retesté avant de signaler l'indisponibilité ; la connexion est revérifiée au retour sur l'application. L’écran de secours reste neutre pour le réseau local et la production. Pas de nouvelles écritures hors serveur.
 - Formulaire de connexion compact sur les écrans de faible hauteur, avec défilement naturel pour les étapes de sécurité et les petits écrans.
-- Suivre la [recette P13](docs/RECETTE-P13.md) avant toute installation commerciale. Sur le PC de recette : 105 tests PostgreSQL (concurrence incluse), 8 tests UI et 6 tests PWA réussis ; restauration réelle, HTTPS et recette visuelle restent à confirmer.
+- **Paramètres / Connexion** : le propriétaire peut choisir, remplacer ou retirer une photo de boutique en plein écran (JPEG, PNG ou WebP fixe, 5 Mo, 24 mégapixels maximum). Elle est optimisée en JPEG et ses métadonnées sont supprimées. Cette photo est visible avant authentification : ne pas importer de document confidentiel. Elle est sauvegardée dans PostgreSQL (migration 0018 additive).
+- Suivre la [recette P13](docs/RECETTE-P13.md) avant toute installation commerciale. Sur le PC de recette : 105 tests PostgreSQL (concurrence incluse), 8 tests UI et 6 tests PWA réussis ; restauration réelle validée avec contrôle des tables ventes, produits, clients et utilisateurs ; HTTPS et recette visuelle des derniers ajustements restent à confirmer.
 
 ### Socle P01 conservé
 

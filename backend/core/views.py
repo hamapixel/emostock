@@ -15,6 +15,7 @@ from django.http import JsonResponse, HttpResponse
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 from .models import Branding, OwnerSecurity, AuditEvent, EmployeeProfile
+from .appearance import background_url
 from .permissions import user_permissions
 from .security import throttle, cipher, matching_step
 
@@ -77,6 +78,7 @@ def bootstrap(request):
     b = brand()
     data = {"branding": brand_data(b, request.user.is_authenticated and request.user.is_superuser),
             "user": user_data(request.user) if request.user.is_authenticated else None}
+    data["branding"]["login_background_url"] = background_url()
     if not data["user"]:
         p = pending(request)
         if p:
@@ -291,4 +293,4 @@ def branding_update(request):
         if header_bytes is not None:b.document_header=header_bytes
         b.save()
         AuditEvent.objects.create(actor=request.user, action="branding.updated")
-    return JsonResponse({"branding": brand_data(b, True)})
+    return JsonResponse({"branding": {**brand_data(b, True), "login_background_url": background_url()}})

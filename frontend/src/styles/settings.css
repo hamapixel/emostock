@@ -114,3 +114,27 @@
   .settings-header-editor .dash-actions { flex-wrap: wrap; }
   .settings-backup-row > a { width: 100%; min-height: 44px; }
 }
+
+.login-appearance-settings{display:grid;gap:14px}
+.login-appearance-settings .panel-heading{margin-bottom:0}
+.login-photo-preview{
+  position:relative;
+  isolation:isolate;
+  display:grid;
+  place-items:center;
+  aspect-ratio:16/9;
+  max-height:340px;
+  width:100%;
+  overflow:hidden;
+  border:1px solid var(--border);
+  border-radius:13px;
+  background:radial-gradient(ellipse at 50% 0,#168b6518,transparent 70%),var(--bg)
+}
+.login-photo-empty{display:grid;justify-items:center;gap:8px;color:var(--muted);font-size:.85rem}
+.login-photo-empty svg{color:var(--accent)}
+.login-appearance-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.login-photo-note{font-size:.83rem;line-height:1.5;color:var(--muted)}
+@media screen and (max-width:600px){
+  .login-appearance-actions button{flex:1 1 140px;min-height:44px}
+  .login-photo-preview{max-height:240px}
+}

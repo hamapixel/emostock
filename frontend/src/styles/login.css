@@ -137,3 +137,37 @@
 @media screen and (max-width: 760px) {
   .login-form .input-wrap input { font-size: 16px; }
 }
+
+/* Photo is a full-bleed layer behind, never inside, the login form. */
+.login-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.login-backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+.login-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg,rgba(10,30,24,.18),rgba(10,30,24,.26));
+}
+.login-screen .login-card,.login-screen .login-footer {
+  position: relative;
+  z-index: 1;
+}
+.login-screen .login-top { z-index: 2; }
+.login-with-photo .login-card { background: var(--panel); }
+.login-with-photo .login-footer {
+  background: #10261bd9;
+  color: #fff;
+  padding: 4px 12px;
+  border-radius: 8px;
+}

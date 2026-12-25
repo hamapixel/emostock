@@ -18,6 +18,16 @@ class Branding(models.Model):
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(id=1), name="branding_singleton")]
 
+class LoginAppearance(models.Model):
+    """Public login background, isolated from business branding queries."""
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    image_data = models.BinaryField()
+    content_hash = models.CharField(max_length=64)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(id=1), name="login_appearance_singleton")]
+
 class OwnerContact(models.Model):
     # Owner's personal contact is separate from company branding and employee phone.
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="owner_contact")
