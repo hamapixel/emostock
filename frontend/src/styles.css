@@ -48,3 +48,14 @@
  .document-line-table thead{display:table-header-group}.document-line-table tr{break-inside:avoid;page-break-inside:avoid}
  .document-paper-header{flex-wrap:nowrap}.document-company img{max-width:82px;max-height:66px}.document-company strong{font-size:18px}.document-paper-identity h1{font-size:21px}.document-line-table{font-size:11px}.document-line-table td,.document-line-table th{padding:9px 7px}.document-paper-footer{margin-top:18px}
 }
+
+/* Commercial movement slips: quantities in the selected unit, without internal ledger data. */
+.document-stock-simple{font-size:13px;line-height:1.5}
+.document-stock-simple th:first-child{width:8%}
+.document-stock-simple th:nth-child(2){width:57%}
+.document-stock-simple th:nth-child(3){width:17%}
+.document-stock-simple th:last-child{width:18%}
+.document-stock-simple th,.document-stock-simple td{padding:11px 8px}
+.document-stock-simple td:last-child{padding-left:12px}
+@media(max-width:600px){.document-stock-simple{font-size:11px}.document-stock-simple th,.document-stock-simple td{padding:8px 4px}.document-stock-simple td:last-child{padding-left:6px}}
+@media print{.document-stock-simple{font-size:13px}.document-stock-simple th,.document-stock-simple td{padding:11px 8px}.document-stock-simple td:last-child{padding-left:12px}}

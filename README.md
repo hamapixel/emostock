@@ -28,7 +28,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Validation transactionnelle, contrôles de stock suffisant, journal avant/après, rejet motivé, protection contre double validation, inventaire à refaire si le stock a changé depuis la saisie.
 - Seuil global du produit ou seuil spécifique au dépôt ; alertes par épisode (stock faible, rupture, réapprovisionnement), historique et cloche d'alerte.
 - La liste de stock suit les produits ayant eu un mouvement validé ou un seuil par dépôt, sans créer d'alertes pour tous les produits jamais stockés.
-- Recherche, filtres, pagination serveur, affichage mobile par cartes, aperçu A4 avant impression des mouvements, avec identité de l’entreprise et utilisateur imprimeur.
+- Recherche, filtres, pagination serveur, affichage mobile par cartes, aperçu A4 avant impression des mouvements, avec identité de l’entreprise et utilisateur imprimeur ; les bons affichent désignation, quantité et unité, le journal avant/après reste sur la fiche interne.
 - Références lisibles ENT/SOR/TRF/INV-AAAA-000001, basées sur le numéro unique du mouvement ; les anciennes références techniques sont conservées pour la recherche.
 - Pas de suppression d'un mouvement validé ; dépôt ou produit avec stock positif ou mouvements en attente non archivable.
 
