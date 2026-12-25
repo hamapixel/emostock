@@ -1,3 +1,4 @@
+import './styles/settings.css';
 import {useEffect,useState,type FormEvent} from 'react';
 import {Building2,CheckCircle2,Download,FileText,HardDrive,ImagePlus,LoaderCircle,Package,Phone,MapPin,Printer,RefreshCw,ShieldCheck,Trash2,FileBadge,ClipboardList} from 'lucide-react';
 import {api,type Brand,type User} from './api';

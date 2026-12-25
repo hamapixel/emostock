@@ -1,0 +1,117 @@
+/* profile — EMOSTOCK */
+
+.account-profile-page {
+  display: grid;
+  gap: 16px;
+  min-width: 0
+}
+.account-profile-page>.page-heading {
+  margin-bottom: 0
+}
+.personal-profile-summary {
+  display: grid;
+  gap: 22px;
+  padding: 22px
+}
+.personal-profile-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0
+}
+.personal-avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--accent);
+  font-size: 1.15rem;
+  font-weight: 750
+}
+.personal-profile-identity>div:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere
+}
+.personal-profile-identity p {
+  font-size: .85rem;
+  color: var(--muted)
+}
+.personal-profile-meta {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 12px
+}
+.personal-profile-meta>div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0
+}
+.personal-profile-meta>div>svg {
+  color: var(--accent);
+  flex-shrink: 0
+}
+.personal-profile-meta>div>div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere
+}
+.personal-profile-meta strong {
+  font-size: .87rem
+}
+.personal-profile-tabs {
+  margin-bottom: 0
+}
+.personal-profile-form {
+  width: 100%
+}
+.personal-profile-form input[readonly] {
+  color: var(--muted)
+}
+.personal-password-fields {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 16px;
+  margin: 16px 0
+}
+.personal-password-fields>label {
+  display: grid;
+  gap: 6px;
+  font-size: .85rem;
+  font-weight: 650;
+  min-width: 0
+}
+.personal-password-fields>label:first-child {
+  grid-column: 1/-1;
+  max-width: calc(50% - 8px);
+  width: 100%
+}
+.personal-password-fields .icon-button {
+  width: 34px;
+  height: 34px
+}
+@media(max-width:760px) {
+  .personal-profile-meta {
+    grid-template-columns: 1fr;
+    gap: 14px
+  }
+  .personal-profile-summary {
+    padding: 16px
+  }
+  .personal-password-fields {
+    grid-template-columns: 1fr
+  }
+  .personal-password-fields>label:first-child {
+    max-width: none
+  }
+  .personal-profile-tabs button {
+    padding: 10px 8px;
+    font-size: .8rem
+  }
+}

@@ -1,3 +1,4 @@
+import './styles/catalog.css';
 import {useEffect,useState,type FormEvent,type ChangeEvent} from 'react';
 import {ArrowLeft,Barcode,Box,Check,ChevronLeft,ChevronRight,Download,Eye,FileSpreadsheet,Folder,Layers,LoaderCircle,Package,Plus,Search,Pencil,Archive,RotateCcw,Ruler,Trash2,X,Tag,Upload,AlertTriangle} from 'lucide-react';
 import Swal from 'sweetalert2';

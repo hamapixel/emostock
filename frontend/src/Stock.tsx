@@ -1,3 +1,4 @@
+import './styles/stock.css';
 import {useEffect,useState,type FormEvent,type ReactNode} from 'react';
 import {ArrowDownToLine,ArrowUpFromLine,ArrowLeftRight,ArrowLeft,Bell,Boxes,Check,ChevronLeft,ChevronRight,ClipboardList,Eye,LoaderCircle,Package,Plus,Search,Settings2,Trash2,Warehouse as WarehouseIcon,X,Printer,Pencil,AlertTriangle} from 'lucide-react';
 import Swal from 'sweetalert2';

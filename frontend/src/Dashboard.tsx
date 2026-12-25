@@ -1,3 +1,4 @@
+import './styles/dashboard.css';
 import {useEffect,useState,type ReactNode} from 'react';
 import {ArrowRight,BarChart3,Boxes,CalendarDays,ChevronLeft,ChevronRight,CreditCard,Download,Eye,FileText,LoaderCircle,Package,Printer,ReceiptText,RefreshCw,Search,ShoppingCart,TrendingUp,Users,Wallet,AlertTriangle,RotateCcw,Warehouse} from 'lucide-react';
 import {api,type Brand,type User} from './api';

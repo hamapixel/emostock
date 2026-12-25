@@ -1,3 +1,4 @@
+import './styles/documents.css';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {createPortal,flushSync} from 'react-dom';
 import {ArrowLeft,FileText,LoaderCircle,Printer} from 'lucide-react';

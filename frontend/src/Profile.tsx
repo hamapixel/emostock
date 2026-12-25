@@ -1,3 +1,4 @@
+import './styles/profile.css';
 import {useEffect,useState,type FormEvent} from 'react';
 import {ArrowLeft,CalendarDays,CheckCircle2,Clock3,Eye,EyeOff,KeyRound,LoaderCircle,LockKeyhole,Mail,Phone,ShieldCheck,UserRound} from 'lucide-react';
 import {api,type User} from './api';

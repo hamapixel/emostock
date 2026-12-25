@@ -1,3 +1,4 @@
+import './styles/sales.css';
 import {useEffect,useState,useRef,type FormEvent,type ReactNode} from 'react';
 import {ArrowLeft,Check,ChevronLeft,ChevronRight,ClipboardList,CreditCard,Eye,FileText,LoaderCircle,Package,Plus,Printer,ScanBarcode,Search,ShoppingCart,Trash2,UserRound,Users,Wallet,X,MapPin,Phone,ReceiptText,Keyboard,ArrowDown,ArrowUp,CornerDownLeft,AlertTriangle,CalendarDays,Pencil,ArrowRight,FileCheck2,RotateCcw} from 'lucide-react';
 import {api,type Brand,type User} from './api';

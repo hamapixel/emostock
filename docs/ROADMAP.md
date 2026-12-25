@@ -19,7 +19,7 @@
 | P09 (validée) | Règlements ultérieurs, détail des dettes par facture, reçus |
 | P10 (validée) | Retours complets/partiels, état, remboursements, avoirs |
 | P11 (validée) | Tableau de bord réel, historique vendeur, valorisation indicative, marge brute, rapports imprimables/PDF et Excel, alertes |
-| P12 (à valider) | Profil personnel, défilement indépendant, personnalisation documentaire, A4/A5, PWA en ligne, sauvegardes PostgreSQL, restauration non destructive, configuration de production |
+| P12 (à valider) | Profil personnel, défilement indépendant, personnalisation documentaire, A4/A5, PWA en ligne, sauvegardes PostgreSQL, restauration non destructive, configuration de production, CSS/JS par module, accès LAN optionnel |
 
 ## Règles de recette métier
 - Proforma ou commande sans mouvement de stock ; réception validée augmente une fois le stock ; vente validée le réduit une seule fois.
@@ -29,4 +29,4 @@
 - Retour : quantité cumulée limitée à la vente, bon état disponible, défectueux non vendable ; réduction de dette/remboursement et avoir.
 - Tests à chaque phase, validation du propriétaire avant fusion.
 
-- Recette P12 : importer un en-tête, vérifier l’aperçu A4/A5 sur desktop/mobile, imprimer un modèle et une vraie facture, télécharger une sauvegarde, restaurer une copie vers une nouvelle base et vérifier les données avant bascule. Tester également le serveur HTTPS de production avant accès public.
+- Recette P12 : importer un en-tête, vérifier l’aperçu A4/A5 sur desktop/mobile, imprimer un modèle et une vraie facture, télécharger une sauvegarde, restaurer une copie vers une nouvelle base et vérifier les données avant bascule. Tester également le démarrage local sur le build compilé, la navigation et le POS à plusieurs largeurs, puis l’accès LAN depuis un téléphone/autre PC. Tester le serveur HTTPS de production avant accès public.

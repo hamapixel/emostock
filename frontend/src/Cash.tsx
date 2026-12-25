@@ -1,3 +1,4 @@
+import './styles/cash.css';
 import {useEffect,useState,type FormEvent,type ReactNode} from 'react';
 import {ArrowDownToLine,ArrowUpFromLine,ArrowLeft,Bell,CalendarDays,Check,ChevronLeft,ChevronRight,ClipboardList,Clock,CreditCard,Eye,LoaderCircle,Lock,Plus,Printer,Search,UserRound,Wallet,X,AlertTriangle,ReceiptText} from 'lucide-react';
 import {api,type User,type Brand} from './api';

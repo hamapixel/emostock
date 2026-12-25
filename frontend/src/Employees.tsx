@@ -1,3 +1,4 @@
+import './styles/employees.css';
 import {useEffect,useState,type FormEvent} from 'react';
 import {ArrowLeft,ChevronLeft,ChevronRight,Check,Eye,KeyRound,LoaderCircle,Plus,Search,ShieldCheck,UserRound,UserCheck,UserX,Users,X,Pencil,Phone,Power,CalendarDays} from 'lucide-react';
 import Swal from 'sweetalert2';

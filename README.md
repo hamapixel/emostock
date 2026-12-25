@@ -106,6 +106,8 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Migrations 0016 et 0017 additives ; les paramètres précédents restent valides et les documents n’altèrent pas les stocks/caisses.
 - Sauvegarde PostgreSQL custom automatique toutes les 24 h pendant que Docker fonctionne, première sauvegarde au démarrage après les migrations. Archivage et téléchargement propriétaire, déclenchement manuel depuis les paramètres, journal d’audit. Au plus 60 copies et environ 30 jours de conservation. Les archives sont dans le volume local privé `backup_data`, hors Git ; téléchargez régulièrement une copie vers un support séparé. Les sauvegardes ne sont pas chiffrées au niveau du fichier : protégez les volumes, les téléchargements et le poste.
 - Restauration sûre vers une nouvelle base PostgreSQL, jamais par écrasement de la base opérationnelle. Procédure ci-dessous. Conserver séparément la clé `DJANGO_SECRET_KEY` et les secrets PostgreSQL dans un emplacement sûr ; ils ne sont pas inclus dans les archives.
+- Styles communs et styles par module séparés dans `frontend/src/styles/` ; les écrans React et leurs CSS spécifiques sont chargés à la demande. Docker local sert le build Vite optimisé plutôt que le serveur de développement.
+- Accès réseau local optionnel avec `compose.lan.yaml` : téléphone ou autre PC sur le même réseau privé, données partagées sur le PC hôte, sans ouvrir PostgreSQL ni Django directement.
 - PWA installable via le navigateur avec une adresse HTTPS ou localhost et le build de production. Pas de cache des données commerciales ni de file de transactions hors connexion : les ventes, crédits et mouvements exigent une connexion au serveur.
 - Préparation du déploiement WSGI Gunicorn + Nginx et assets Vite compilés, cookie sécurisé et contrôle des origines HTTPS. Les API commerciales ne sont pas mises en cache. Le déploiement public doit être validé sur l'infrastructure cible.
 
@@ -156,6 +158,29 @@ git rev-parse origin/feature/p12-documents-backups
 
 Les deux derniers SHA doivent être identiques si aucune modification locale n'est en attente. Les données PostgreSQL sont conservées dans le volume `pgdata`. Ne pas exécuter `docker compose down -v` sauf pour effacer volontairement la base.
 
+## Accès depuis un téléphone ou un autre PC (réseau local privé)
+
+Le PC qui héberge Docker doit rester allumé. Les appareils utilisent les mêmes comptes, stocks, factures et caisses sur ce serveur ; aucun accès Internet n'est nécessaire tant que le réseau local et Docker fonctionnent. Le réseau doit être privé et de confiance.
+
+Dans PowerShell, sur le PC hôte :
+
+```powershell
+ipconfig
+# Exemple uniquement : remplacer par l'adresse IPv4 de la carte Wi-Fi/Ethernet active.
+$env:LAN_IP = "192.168.1.23"
+docker compose -f compose.yaml -f compose.lan.yaml up -d --build --wait
+```
+
+Connecter le téléphone ou l'autre ordinateur au même réseau, puis ouvrir `http://192.168.1.23:8085` (remplacer l'IP et le port par les vôtres). Le PC hôte peut toujours utiliser `http://127.0.0.1:8085`. Si Windows bloque le port, autoriser TCP 8085 uniquement depuis le sous-réseau local et sur le profil réseau privé, sans désactiver le pare-feu. Par exemple, dans PowerShell administrateur (adapter le port si nécessaire) :
+
+```powershell
+New-NetFirewallRule -DisplayName "EMOSTOCK LAN" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8085 -Profile Private -RemoteAddress LocalSubnet
+```
+
+Si l'adresse du PC change, actualiser `LAN_IP` et relancer la composition. Pour revenir au mode strictement local (depuis le même dossier) : `docker compose -f compose.yaml up -d --wait`. Le volume PostgreSQL reste inchangé.
+
+HTTP sur le réseau local convient à une validation sur un réseau privé isolé ; les identifiants et les données ne sont pas chiffrés en transit. Pour l'utilisation commerciale depuis plusieurs appareils, configurer HTTPS avec un certificat de confiance. L'installation PWA et son service worker requièrent un contexte sécurisé (HTTPS ou localhost). En cas d'arrêt du serveur ou de perte du Wi-Fi, les écritures ne peuvent pas être enregistrées ; aucune synchronisation hors serveur n'est encore fournie. Ne pas rediriger le port 8085 depuis Internet.
+
 ## Tests
 
 ```powershell
@@ -164,7 +189,7 @@ docker compose exec backend python manage.py test core
 docker compose exec frontend npm run build
 ```
 
-La composition par défaut est un environnement de **développement local**, exposé sur 127.0.0.1. Ne pas exposer Django runserver ni Vite sur Internet.
+La composition par défaut est un environnement de **développement local**, exposé sur 127.0.0.1. Ne pas exposer Django runserver ni Vite preview sur Internet.
 
 ## Sauvegardes et restauration (Windows PowerShell)
 

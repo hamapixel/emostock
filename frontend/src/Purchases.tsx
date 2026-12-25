@@ -1,3 +1,4 @@
+import './styles/purchases.css';
 import {useEffect,useState,type FormEvent,type ReactNode} from 'react';
 import {ArrowLeft,Building2,Check,ChevronLeft,ChevronRight,ClipboardList,CreditCard,Eye,FileText,LoaderCircle,Package,Plus,Printer,Search,ShoppingCart,Truck,UserRound,Warehouse as WarehouseIcon,X,Trash2,Pencil,Wallet,Phone,Mail,MapPin} from 'lucide-react';
 import Swal from 'sweetalert2';
