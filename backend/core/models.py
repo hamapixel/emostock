@@ -313,6 +313,7 @@ class CashMovement(models.Model):
         SUPPLIER_PAYMENT = "supplier_payment", "Règlement fournisseur"
         SALE_PAYMENT = "sale_payment", "Encaissement vente"
         DEBT_PAYMENT = "debt_payment", "Règlement dette client"
+        SALE_REFUND = "sale_refund", "Remboursement client"
     class Direction(models.TextChoices):
         IN = "in", "Entrée"
         OUT = "out", "Sortie"
@@ -326,13 +327,14 @@ class CashMovement(models.Model):
     note = models.CharField(max_length=500)
     supplier_payment = models.OneToOneField(SupplierPayment, on_delete=models.PROTECT, null=True, blank=True, related_name="cash_movement")
     sale_payment = models.OneToOneField("SalePayment", on_delete=models.PROTECT, null=True, blank=True, related_name="cash_movement")
+    sale_return = models.OneToOneField("SaleReturn", on_delete=models.PROTECT, null=True, blank=True, related_name="cash_movement")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="cash_movements")
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
         ordering = ["-created_at","-id"]
         constraints = [
             models.CheckConstraint(condition=models.Q(amount__gt=0),name="cash_movement_amount_positive"),
-            models.CheckConstraint(condition=models.Q(kind="deposit",direction="in",method="cash",supplier_payment__isnull=True,sale_payment__isnull=True)|models.Q(kind="withdrawal",direction="out",method="cash",supplier_payment__isnull=True,sale_payment__isnull=True)|models.Q(kind="expense",direction="out",supplier_payment__isnull=True,sale_payment__isnull=True)|models.Q(kind="supplier_payment",direction="out",supplier_payment__isnull=False,sale_payment__isnull=True)|models.Q(kind__in=["sale_payment","debt_payment"],direction="in",supplier_payment__isnull=True,sale_payment__isnull=False),name="cash_movement_kind_valid"),
+            models.CheckConstraint(condition=(models.Q(sale_return__isnull=True)&(models.Q(kind="deposit",direction="in",method="cash",supplier_payment__isnull=True,sale_payment__isnull=True)|models.Q(kind="withdrawal",direction="out",method="cash",supplier_payment__isnull=True,sale_payment__isnull=True)|models.Q(kind="expense",direction="out",supplier_payment__isnull=True,sale_payment__isnull=True)|models.Q(kind="supplier_payment",direction="out",supplier_payment__isnull=False,sale_payment__isnull=True)|models.Q(kind__in=["sale_payment","debt_payment"],direction="in",supplier_payment__isnull=True,sale_payment__isnull=False)))|models.Q(kind="sale_refund",direction="out",supplier_payment__isnull=True,sale_payment__isnull=True,sale_return__isnull=False),name="cash_movement_kind_valid"),
         ]
 
 class Customer(models.Model):
@@ -361,6 +363,15 @@ class Sale(models.Model):
     discount = models.DecimalField(max_digits=14, decimal_places=0, default=0)
     total = models.DecimalField(max_digits=14, decimal_places=0)
     paid = models.DecimalField(max_digits=14, decimal_places=0, default=0)
+    returned_amount = models.DecimalField(max_digits=14, decimal_places=0, default=0)
+    refunded_amount = models.DecimalField(max_digits=14, decimal_places=0, default=0)
+    return_state = models.CharField(max_length=10, choices=[("none","Aucun retour"),("partial","Retour partiel"),("full","Retour complet")], default="none")
+    @property
+    def net_total(self):return self.total-self.returned_amount
+    @property
+    def net_paid(self):return self.paid-self.refunded_amount
+    @property
+    def balance(self):return self.net_total-self.net_paid
     note = models.CharField(max_length=500, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
@@ -368,6 +379,7 @@ class Sale(models.Model):
         constraints = [
             models.CheckConstraint(condition=models.Q(subtotal__gte=0,discount__gte=0,total__gte=0,paid__gte=0,paid__lte=models.F("total"),total=models.F("subtotal")-models.F("discount")),name="sale_amount_valid"),
             models.CheckConstraint(condition=models.Q(customer__isnull=False)|models.Q(paid=models.F("total")),name="sale_anonymous_no_credit"),
+            models.CheckConstraint(condition=models.Q(returned_amount__gte=0,returned_amount__lte=models.F("total"),refunded_amount__gte=0,refunded_amount__lte=models.F("paid")) & models.Q(refunded_amount__lte=models.F("returned_amount")) & models.Q(paid__lte=models.F("total")-models.F("returned_amount")+models.F("refunded_amount")),name="sale_net_amount_valid"),
         ]
 
 class SaleLine(models.Model):
@@ -394,11 +406,53 @@ class SalePayment(models.Model):
     reference = models.CharField(max_length=40, unique=True)
     amount = models.DecimalField(max_digits=14, decimal_places=0)
     method = models.CharField(max_length=12, choices=SupplierPayment.Method.choices)
+    balance_before = models.DecimalField(max_digits=14, decimal_places=0, null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
         ordering = ["-created_at","-id"]
         constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0),name="sale_payment_positive")]
+
+class SaleReturn(models.Model):
+    class Kind(models.TextChoices):
+        PARTIAL="partial","Partiel"
+        FULL="full","Complet"
+    sale = models.ForeignKey(Sale, on_delete=models.PROTECT, related_name="returns")
+    request_key = models.UUIDField(unique=True)
+    reference = models.CharField(max_length=40,unique=True)
+    kind = models.CharField(max_length=10,choices=Kind.choices)
+    total = models.DecimalField(max_digits=14,decimal_places=0)
+    debt_reduction = models.DecimalField(max_digits=14,decimal_places=0)
+    refund = models.DecimalField(max_digits=14,decimal_places=0)
+    balance_before = models.DecimalField(max_digits=14,decimal_places=0)
+    balance_after = models.DecimalField(max_digits=14,decimal_places=0)
+    refund_method = models.CharField(max_length=12,choices=SupplierPayment.Method.choices,blank=True)
+    stock_document = models.OneToOneField(StockDocument,on_delete=models.PROTECT,null=True,blank=True,related_name="sale_return")
+    note = models.CharField(max_length=500)
+    payload_hash = models.CharField(max_length=64)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,related_name="sale_returns")
+    created_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        ordering=["-created_at","-id"]
+        constraints=[
+            models.CheckConstraint(condition=models.Q(total__gte=0,debt_reduction__gte=0,refund__gte=0,balance_before__gte=0,balance_after__gte=0,total=models.F("debt_reduction")+models.F("refund"),balance_after=models.F("balance_before")-models.F("debt_reduction")),name="sale_return_amount_valid"),
+            models.CheckConstraint(condition=models.Q(refund=0,refund_method="")|models.Q(refund__gt=0,refund_method__in=["cash","mobile","bank","cheque","other"]),name="sale_return_method_valid"),
+        ]
+
+class SaleReturnLine(models.Model):
+    class Condition(models.TextChoices):
+        GOOD="good","Bon état"
+        DAMAGED="damaged","Défectueux"
+    document=models.ForeignKey(SaleReturn,on_delete=models.PROTECT,related_name="lines")
+    sale_line=models.ForeignKey(SaleLine,on_delete=models.PROTECT,related_name="returned_lines")
+    condition=models.CharField(max_length=10,choices=Condition.choices)
+    quantity=models.DecimalField(max_digits=18,decimal_places=6)
+    amount=models.DecimalField(max_digits=14,decimal_places=0)
+    class Meta:
+        constraints=[
+            models.UniqueConstraint(fields=["document","sale_line","condition"],name="sale_return_line_unique"),
+            models.CheckConstraint(condition=models.Q(quantity__gt=0,amount__gte=0,condition__in=["good","damaged"]),name="sale_return_line_valid"),
+        ]
 
 class Quote(models.Model):
     class Status(models.TextChoices):

@@ -16,8 +16,8 @@
 | P06 (validée) | Caisse par vendeur, ouverture, clôture, dépenses |
 | P07 (validée) | POS plein écran, saisie multiligne et raccourcis, création rapide client/produit, ventes, factures |
 | P08 (validée) | Devis/proformas plein écran, saisie multiligne et raccourcis, transformation unique en vente |
-| P09 (à valider) | Règlements ultérieurs, détail des dettes par facture, reçus |
-| P10 | Retours complets/partiels, état, remboursements, avoirs |
+| P09 (validée) | Règlements ultérieurs, détail des dettes par facture, reçus |
+| P10 (à valider) | Retours complets/partiels, état, remboursements, avoirs |
 | P11 | Surveillance vendeur, rapports PDF/Excel, notifications |
 | P12 | Personnalisation documentaire complète, PWA, sauvegardes, tests, production |
 

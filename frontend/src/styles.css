@@ -239,3 +239,23 @@ body:has(>.document-preview-overlay)>#root{display:none!important}
 .receipt-amount{margin:18px 0;padding:17px;border:1px solid #dce5e0;background:#eaf3ef;border-radius:5px;display:grid;gap:6px;break-inside:avoid}
 .receipt-amount strong{font-size:1.7rem;color:#0b6b54;overflow-wrap:anywhere}
 @media(max-width:450px){.debt-amount-grid>div{padding:9px 6px}.debt-amount-grid strong{font-size:.82rem}.debt-actions>button{flex:1 1 auto;justify-content:center}}
+/* P10 — returns and credit notes */
+.return-form{display:grid;gap:14px;min-width:0}
+.return-form .receipt-reference{border-color:var(--border)}
+.return-select-head{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.return-select-head h3{font-size:.95rem;margin:0}
+.return-line-editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(76px,116px) minmax(76px,116px);gap:9px;align-items:center;border:1px solid var(--border);border-radius:9px;padding:10px}
+.return-line-editor>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.return-line-editor small{color:var(--muted)}
+.return-line-editor label{min-width:0}
+.return-line-editor input{width:100%;min-width:0}
+.return-amounts,.return-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;background:var(--soft);border:1px solid var(--border);padding:13px;border-radius:10px}
+.return-amounts>div,.return-summary>span{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
+.return-amounts small{color:var(--muted)}
+.return-summary{grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 16px}
+.sale-section>.panel-heading{padding:13px 16px}
+@media(max-width:520px){.return-line-editor{grid-template-columns:repeat(2,minmax(0,1fr))}.return-line-editor>div{grid-column:1/-1}.return-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.cash-modal:has(.return-form){width:min(850px,100%);max-width:850px}.return-form .employee-table-wrap{overflow-x:auto}
+
+.return-estimate-lines{display:grid;gap:4px}.return-estimate-lines>div{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:.85rem}.return-estimate-lines>div>span{min-width:0;overflow-wrap:anywhere}.return-estimate-lines strong{white-space:nowrap}
