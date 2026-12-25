@@ -1,0 +1,125 @@
+from decimal import Decimal
+import io
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client,TestCase,override_settings
+from openpyxl import Workbook,load_workbook
+from .models import Category,Unit,Product,Packaging,CatalogBarcode,EmployeeProfile
+from .catalog import PRODUCT_HEADERS,PACK_HEADERS
+from .conversions import display_quantity
+
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
+class CatalogTests(TestCase):
+    def setUp(self):
+        self.owner=get_user_model().objects.create_superuser("owner",password="Secure-123!")
+        self.client=Client(enforce_csrf_checks=True);self.client.force_login(self.owner);self.client.get("/api/bootstrap/")
+        self.cat=Category.objects.get(name="Général");self.unit=Unit.objects.get(code="PCS")
+    def post(self,path,data,c=None,multipart=False):
+        c=c or self.client
+        headers={"HTTP_X_CSRFTOKEN":c.cookies["csrftoken"].value}
+        if multipart:return c.post(path,data,**headers)
+        return c.post(path,data,content_type="application/json",**headers)
+    def payload(self,name="Interrupteur",ref="INT-1",code="000123"):
+        return {"name":name,"reference":ref,"category_id":self.cat.pk,"unit_id":self.unit.pk,"description":"","barcode":code,
+                "purchase_price":"400","sale_price":"500","low_stock_threshold":"10","packagings":[
+                    {"name":"Carton","factor":"100","sale_price":"50000","barcode":"CARTON-"+ref,"active":True},
+                    {"name":"PQ","factor":"12","sale_price":"6000","barcode":"PQ-"+ref,"active":True}]}
+    def create(self,data=None):
+        r=self.post("/api/catalog/products/",data or self.payload())
+        self.assertEqual(r.status_code,201,r.content)
+        return r.json()["product"]
+    def employee(self,rights):
+        u=get_user_model().objects.create_user("warehouse",password="Secure-123!")
+        EmployeeProfile.objects.create(user=u,role="warehouse",permissions=rights)
+        c=Client(enforce_csrf_checks=True);c.force_login(u);c.get("/api/bootstrap/")
+        return c
+    def test_seed_units_create_search_details(self):
+        self.assertEqual(set(Unit.objects.values_list("code",flat=True)),{"PCS","KG","M","L","G","M²"})
+        self.assertFalse(self.unit.allows_decimal)
+        p=self.create()
+        self.assertEqual(len(p["packagings"]),2);self.assertEqual(p["purchase_price"],"400")
+        self.assertEqual(p["barcode"],"000123")
+        r=self.client.get("/api/catalog/products/?q=CARTON-INT-1").json()
+        self.assertEqual(r["total"],1);self.assertEqual(r["items"][0]["id"],p["id"])
+        self.assertEqual(r["items"][0]["packaging_count"],2)
+        self.assertEqual(self.client.get(f"/api/catalog/products/{p['id']}/").json()["product"]["name"],"Interrupteur")
+    def test_cross_barcode_unique_and_name_reference_unique(self):
+        self.create()
+        d=self.payload("Prise","PRISE-1","CARTON-INT-1")
+        self.assertEqual(self.post("/api/catalog/products/",d).status_code,400)
+        d=self.payload("interrupteur","PRISE-1","NEW")
+        self.assertEqual(self.post("/api/catalog/products/",d).status_code,400)
+        d=self.payload("Autre","int-1","NEW")
+        self.assertEqual(self.post("/api/catalog/products/",d).status_code,400)
+        self.assertEqual(Product.objects.count(),1)
+    def test_integer_fraction_price_and_duplicate_pack_validation(self):
+        d=self.payload();d["packagings"][0]["factor"]="12.5"
+        self.assertEqual(self.post("/api/catalog/products/",d).status_code,400)
+        d=self.payload();d["sale_price"]="12.5"
+        self.assertEqual(self.post("/api/catalog/products/",d).status_code,400)
+        d=self.payload();d["packagings"][1]["name"]="carton"
+        self.assertEqual(self.post("/api/catalog/products/",d).status_code,400)
+        d=self.payload();d["unit_id"]=Unit.objects.get(code="KG").pk;d["packagings"][0]["factor"]="0.5"
+        self.create(d)
+        self.assertTrue(Packaging.objects.filter(factor=Decimal("0.5")).exists())
+    def test_edit_preserves_ids_archives_omitted_pack_and_reserves_barcode(self):
+        p=self.create()
+        pack=p["packagings"][0]
+        d=dict(p);d["name"]="Interrupteur nouveau";d["packagings"]=[{**pack,"sale_price":"49000"}]
+        r=self.post(f"/api/catalog/products/{p['id']}/",d)
+        self.assertEqual(r.status_code,200,r.content)
+        self.assertEqual(Packaging.objects.count(),2)
+        self.assertTrue(Packaging.objects.filter(pk=pack["id"],sale_price=49000).exists())
+        self.assertEqual(Packaging.objects.filter(product_id=p["id"],active=False).count(),1)
+        self.assertTrue(CatalogBarcode.objects.filter(code="PQ-INT-1").exists())
+        d["unit_id"]=Unit.objects.get(code="KG").pk
+        self.assertEqual(self.post(f"/api/catalog/products/{p['id']}/",d).status_code,400)
+    def test_access_masks_cost_and_prevents_price_write(self):
+        p=self.create();c=self.employee(["products.view","products.create"])
+        self.assertNotIn("purchase_price",c.get(f"/api/catalog/products/{p['id']}/").json()["product"])
+        d=self.payload("Prise","P-2","009");self.assertEqual(self.post("/api/catalog/products/",d,c).status_code,400)
+        d.pop("purchase_price");d.pop("sale_price")
+        for pack in d["packagings"]:pack.pop("sale_price")
+        r=self.post("/api/catalog/products/",d,c)
+        self.assertEqual(r.status_code,201,r.content)
+        self.assertIsNone(Product.objects.get(reference="P-2").sale_price)
+        self.assertEqual(self.post(f"/api/catalog/products/{p['id']}/status/",{"active":False},c).status_code,403)
+        self.assertEqual(self.post("/api/catalog/bulk/",{"source":"excel","action":"preview","rows":[d]},c).status_code,403)
+    def test_archive_and_category_unit_permissions(self):
+        p=self.create();r=self.post(f"/api/catalog/products/{p['id']}/status/",{"active":False})
+        self.assertEqual(r.status_code,200)
+        self.assertEqual(self.client.get("/api/catalog/products/").json()["total"],0)
+        self.assertEqual(self.client.get("/api/catalog/products/?active=false").json()["total"],1)
+        self.assertEqual(self.post("/api/catalog/categories/",{"name":"général"}).status_code,400)
+        self.assertEqual(self.post(f"/api/catalog/units/{self.unit.pk}/",{"code":"PCS2","name":"Pièce","allows_decimal":False}).status_code,400)
+    def test_bulk_atomic_and_recheck(self):
+        a=self.payload();b=self.payload("Prise","PRI-1","000123")
+        result=self.post("/api/catalog/bulk/",{"action":"preview","rows":[a,b]}).json()
+        self.assertEqual(result["valid"],1);self.assertEqual(Product.objects.count(),0)
+        self.assertEqual(self.post("/api/catalog/bulk/",{"action":"commit","rows":[a,b]}).status_code,400)
+        self.assertEqual(Product.objects.count(),0)
+        b["barcode"]="00124";r=self.post("/api/catalog/bulk/",{"action":"commit","rows":[a,b]})
+        self.assertEqual(r.status_code,201,r.content);self.assertEqual(Product.objects.count(),2)
+        self.assertEqual(self.post("/api/catalog/bulk/",{"action":"commit","rows":[a,b]}).status_code,400)
+        self.assertEqual(Product.objects.count(),2)
+    def workbook(self,formula=False):
+        wb=Workbook();ws=wb.active;ws.title="Produits";ws.append(PRODUCT_HEADERS)
+        ws.append(["XLS-1","Produit importé","Général","PCS","001122","400","=1+1" if formula else "500","2",""])
+        ps=wb.create_sheet("Conditionnements");ps.append(PACK_HEADERS);ps.append(["XLS-1","Carton","100","50000","CARTON001"])
+        f=io.BytesIO();wb.save(f);return SimpleUploadedFile("test.xlsx",f.getvalue(),content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    def test_excel_template_preview_commit_and_formula_rejection(self):
+        response=self.client.get("/api/catalog/template/")
+        self.assertEqual(response.status_code,200)
+        wb=load_workbook(io.BytesIO(response.content));self.assertIn("Conditionnements",wb.sheetnames);wb.close()
+        r=self.post("/api/catalog/excel-preview/",{"file":self.workbook()},multipart=True)
+        self.assertEqual(r.status_code,200,r.content)
+        preview=r.json();self.assertEqual(preview["valid"],1)
+        self.assertEqual(preview["rows"][0]["barcode"],"001122")
+        self.assertEqual(Product.objects.count(),0)
+        r=self.post("/api/catalog/bulk/",{"source":"excel","action":"commit","rows":preview["rows"]})
+        self.assertEqual(r.status_code,201,r.content)
+        self.assertEqual(self.post("/api/catalog/excel-preview/",{"file":self.workbook(True)},multipart=True).status_code,400)
+    def test_display_conversion_never_splits(self):
+        packs=[("Carton",100),("PQ",12)]
+        for q,label,n in [(100,"Carton",1),(200,"Carton",2),(105,"PCS",105),(108,"PCS",108),(24,"PQ",2),(13,"PCS",13)]:
+            self.assertEqual(display_quantity(q,"PCS",packs),(label,Decimal(n)))
