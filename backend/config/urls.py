@@ -1,6 +1,17 @@
 from django.urls import path
-from core import views, employees, catalog
+from core import views, employees, catalog, stock
 urlpatterns = [
+    path("api/stock/options/", stock.options),
+    path("api/stock/warehouses/", stock.warehouses),
+    path("api/stock/warehouses/<int:pk>/", stock.warehouse_update),
+    path("api/stock/products/", stock.products),
+    path("api/stock/balances/", stock.balances),
+    path("api/stock/threshold/", stock.set_threshold),
+    path("api/stock/documents/", stock.documents),
+    path("api/stock/documents/<int:pk>/", stock.document_detail),
+    path("api/stock/documents/<int:pk>/review/", stock.review),
+    path("api/stock/documents/<int:pk>/preview/", stock.document_preview),
+    path("api/stock/alerts/", stock.alerts),
     path("api/health/", views.health),
     path("api/bootstrap/", views.bootstrap),
     path("api/auth/login/", views.password_login),

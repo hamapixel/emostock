@@ -10,16 +10,27 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Gestion des comptes réservée au propriétaire : création, modification, activation, désactivation et réinitialisation de mot de passe.
 - Mot de passe temporaire (8 caractères minimum), changement obligatoire à la première connexion ou après réinitialisation ; sessions révoquées lors des modifications sensibles.
 - Fiche de chaque employé, historique des connexions et modifications, recherche instantanée, filtres par rôle/statut, pagination et cartes sur mobile.
-- Les permissions métier sont préparées pour les phases P03–P11 ; les modules commerciaux et les restrictions par dépôt seront développés dans leurs phases respectives.
+- Les permissions métier sont appliquées au serveur ; les accès par dépôt sont disponibles en P04.
 
-## P03 — Catalogue
+## P03 — Catalogue (validée)
 
 - Produits, catégories, unités de base (PCS, KG, M, L, G, M²), conditionnements par produit et prix en FCFA entiers.
 - Recherche par nom/référence/code-barres, filtres, pagination, fiche détaillée et archivage sans suppression.
 - Ajout individuel et multiligne, modèle Excel (.xlsx) à deux feuilles (Produits et Conditionnements), prévisualisation/édition, validation atomique de 200 produits maximum.
 - Contrôle global des doublons et des codes-barres, PCS entiers et unités décimales ; prix d’achat masqués et tarifs contrôlés par autorisation.
 - Fonction de conversion exacte sans décomposition : 100 PCS = 1 carton, 200 = 2 cartons, 105/108 = PCS, 24 = 2 PQ, 13 = PCS. Elle sera branchée aux factures en P07/P08.
-- Le stock réel, les dépôts et les alertes sont traités en P04. Aucun stock fictif ni entrée de stock n’est créé par un import de catalogue. Une unité de base enregistrée reste stable ; l’archivage conserve les identités historiques.
+- Le stock réel, les dépôts et les alertes sont disponibles en P04. Aucun stock fictif ni entrée de stock n’est créé par un import de catalogue. Une unité de base enregistrée reste stable ; l’archivage conserve les identités historiques.
+
+## P04 — Gestion des stocks
+
+- Dépôt principal initial, dépôts supplémentaires, restrictions d'accès des employés par dépôt.
+- Entrées, sorties, transferts et inventaires multiligne (100 produits distincts maximum), en unité de base ou conditionnement. Une soumission ne change pas le stock avant validation.
+- Validation transactionnelle, contrôles de stock suffisant, journal avant/après, rejet motivé, protection contre double validation, inventaire à refaire si le stock a changé depuis la saisie.
+- Seuil global du produit ou seuil spécifique au dépôt ; alertes par épisode (stock faible, rupture, réapprovisionnement), historique et cloche d'alerte.
+- La liste de stock suit les produits ayant eu un mouvement validé ou un seuil par dépôt, sans créer d'alertes pour tous les produits jamais stockés.
+- Recherche, filtres, pagination serveur, affichage mobile par cartes, aperçu A4 avant impression des mouvements, avec identité de l’entreprise et utilisateur imprimeur ; les bons affichent désignation, quantité et unité, le journal avant/après reste sur la fiche interne.
+- Références lisibles ENT/SOR/TRF/INV-AAAA-000001, basées sur le numéro unique du mouvement ; les anciennes références techniques sont conservées pour la recherche.
+- Pas de suppression d'un mouvement validé ; dépôt ou produit avec stock positif ou mouvements en attente non archivable.
 
 ### Socle P01 conservé
 
@@ -40,7 +51,7 @@ Prérequis : Git, Python et Docker Desktop démarré.
 git clone https://github.com/hamapixel/emostock.git
 cd emostock
 git fetch origin
-git switch --track origin/feature/p03-products-catalog
+git switch --track origin/feature/p04-stock-warehouses
 if (!(Test-Path .env)) {
     Copy-Item .env.example .env
     $secret = python -c "import secrets; print(secrets.token_urlsafe(64))"
@@ -59,11 +70,11 @@ Pour actualiser une branche déjà récupérée sans écraser vos modifications 
 ```powershell
 git status --short
 git fetch origin
-git switch feature/p03-products-catalog
-git pull --ff-only origin feature/p03-products-catalog
+git switch feature/p04-stock-warehouses
+git pull --ff-only origin feature/p04-stock-warehouses
 docker compose up -d --build
 git rev-parse HEAD
-git rev-parse origin/feature/p03-products-catalog
+git rev-parse origin/feature/p04-stock-warehouses
 ```
 
 Les deux derniers SHA doivent être identiques si aucune modification locale n'est en attente. Les données PostgreSQL sont conservées dans le volume `pgdata`. Ne pas exécuter `docker compose down -v` sauf pour effacer volontairement la base.
@@ -88,7 +99,7 @@ docker compose exec backend python manage.py reset_owner_2fa NOM_UTILISATEUR
 
 Cette opération exige une confirmation et invalide les sessions pour réinscrire le propriétaire. Ne jamais partager la clé TOTP, les codes de secours, la base de données ou le fichier .env. La clé de chiffrement de la 2FA est dérivée de DJANGO_SECRET_KEY : la conserver avec les sauvegardes.
 
-## Vérifications de P01 à P03
+## Vérifications de P01 à P04
 
 - Django check, migrations et tests unitaires de connexion, CSRF, blocage, TOTP, codes de secours, permissions et personnalisation.
 - TypeScript et build Vite.

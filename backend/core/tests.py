@@ -1,7 +1,10 @@
 import io
+from datetime import datetime, timedelta, timezone as utc
+from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
+from django.utils import timezone
 from PIL import Image
 import pyotp
 from .models import AuditEvent, Branding, OwnerSecurity
@@ -24,9 +27,10 @@ class FoundationTests(TestCase):
         r=self.password()
         self.assertEqual(r.status_code,200)
         secret=r.json()["challenge"]["secret"]
-        r=self.post("/api/auth/verify/", {"code":pyotp.TOTP(secret).now()})
+        code=pyotp.TOTP(secret).at(timezone.now())
+        r=self.post("/api/auth/verify/", {"code":code})
         self.assertEqual(r.status_code,200)
-        return secret,r.json()["recovery_codes"]
+        return secret,r.json()["recovery_codes"],code
     def test_brand_public_and_health(self):
         self.assertEqual(self.client.get("/api/health/").json(),{"status":"ok"})
         r=self.client.get("/api/bootstrap/").json()
@@ -56,12 +60,24 @@ class FoundationTests(TestCase):
         self.assertNotEqual(sec.secret_encrypted,secret)
         self.assertEqual(cipher().decrypt(sec.secret_encrypted.encode()).decode(),secret)
         self.assertEqual(self.client.get("/api/bootstrap/").json()["user"]["username"],"owner")
-    def test_replay_and_recovery_code_single_use(self):
-        secret,codes=self.enroll()
+    @patch("core.views.pyotp.random_base32", return_value="JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP")
+    @patch("core.security.timezone.now", return_value=datetime(2026, 1, 1, 12, 0, 15, tzinfo=utc.utc))
+    def test_replay_and_recovery_code_single_use(self, clock, _test_secret):
+        secret,codes,used_code=self.enroll()
         self.post("/api/auth/logout/",{})
         self.client.get("/api/bootstrap/")
         self.assertEqual(self.password().json()["challenge"]["stage"],"verify")
-        self.assertEqual(self.post("/api/auth/verify/",{"code":pyotp.TOTP(secret).now()}).status_code,401)
+        # Replay the exact code that was consumed, not a newly generated code.
+        self.assertEqual(self.post("/api/auth/verify/",{"code":used_code}).status_code,401)
+        clock.return_value += timedelta(seconds=30)
+        # A previously consumed code remains rejected even in the grace window.
+        self.assertEqual(self.post("/api/auth/verify/",{"code":used_code}).status_code,401)
+        fresh_code=pyotp.TOTP(secret).at(clock.return_value)
+        self.assertNotEqual(fresh_code,used_code)
+        self.assertEqual(self.post("/api/auth/verify/",{"code":fresh_code}).status_code,200)
+        self.post("/api/auth/logout/",{})
+        self.client.get("/api/bootstrap/")
+        self.password()
         self.assertEqual(self.post("/api/auth/verify/",{"code":codes[0]}).status_code,200)
         self.post("/api/auth/logout/",{})
         self.client.get("/api/bootstrap/")
