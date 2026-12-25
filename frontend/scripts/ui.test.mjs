@@ -37,3 +37,16 @@ test('document tables retain native table semantics inside a keyboard-accessible
  assert.match(html,/<th>Montant \(F\)<\/th>/);
  assert.ok(html.includes(value));
 }));
+test('password fields are masked by default and expose an accessible independent toggle',async()=>component('components/PasswordField.tsx',m=>{
+ const html=renderToStaticMarkup(createElement(m.default,{label:'Nouveau mot de passe',value:'test-only',autoComplete:'new-password',onChange:()=>{}}));
+ assert.match(html,/type="password"/);
+ assert.match(html,/autocomplete="new-password"/i);
+ assert.match(html,/aria-label="Afficher nouveau mot de passe" aria-pressed="false"/);
+ assert.match(html,/<button type="button"/);
+}));
+test('debtor navigation is visible only with client access',async()=>component('components/SellerNavigation.tsx',m=>{
+ for(const permissions of [[],['clients.view']]){
+   const html=renderToStaticMarkup(createElement(m.default,{user:{username:'seller',is_owner:false,permissions},page:'debtors',onNavigate:()=>{}}));
+   assert.equal(html.includes('Débiteurs'),permissions.includes('clients.view'));
+ }
+}));

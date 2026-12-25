@@ -13,23 +13,34 @@ export function PwaProvider({children}:{children:ReactNode}) {
   const [install,setInstall]=useState<InstallPrompt|null>(null),[installed,setInstalled]=useState(()=>matchMedia('(display-mode: standalone)').matches || Boolean((navigator as Navigator & {standalone?:boolean}).standalone));
   const [update,setUpdate]=useState(false),[installError,setInstallError]=useState('');
   useEffect(()=>{
-    let disposed=false,checking=false;
+    let disposed=false,checking=false,failures=0;
+    let retry:ReturnType<typeof setTimeout>|undefined;
+    let activeController:AbortController|undefined;
     async function health(){
       if(checking||disposed)return;
       checking=true;
-      const controller=new AbortController();
+      clearTimeout(retry);
+      const controller=new AbortController();activeController=controller;
       const timeout=setTimeout(()=>controller.abort(),5000);
       try {
         const response=await fetch('/api/health/',{cache:'no-store',credentials:'same-origin',signal:controller.signal});
-        if(!disposed)setOffline(!response.ok);
-      } catch {if(!disposed)setOffline(true)} finally{clearTimeout(timeout);checking=false}
+        if(!response.ok||(await response.json()).status!=='ok')throw new Error('health');
+        if(!disposed){failures=0;setOffline(false)}
+      } catch {
+        if(!disposed){
+          failures++;
+          if(failures>=2||!navigator.onLine)setOffline(true);
+          else retry=setTimeout(health,2000);
+        }
+      } finally{clearTimeout(timeout);checking=false;activeController=undefined}
     }
     const onOffline=()=>{setOffline(true);void health()};
+    const onVisible=()=>{if(document.visibilityState==='visible')void health()};
     const prompt=(e:Event)=>{e.preventDefault();setInstall(e as InstallPrompt)};
     const onInstalled=()=>{setInstalled(true);setInstall(null)};
     const timer=window.setInterval(health,20000);
     window.addEventListener('online',health);window.addEventListener('offline',onOffline);
-    window.addEventListener('emostock-network-error',health);
+    window.addEventListener('emostock-network-error',health);document.addEventListener('visibilitychange',onVisible);
     window.addEventListener('beforeinstallprompt',prompt);window.addEventListener('appinstalled',onInstalled);
     void health();
     if(import.meta.env.PROD&&window.isSecureContext&&'serviceWorker'in navigator){
@@ -42,7 +53,7 @@ export function PwaProvider({children}:{children:ReactNode}) {
         });
       }).catch(()=>{if(!disposed)setInstallError('Installation indisponible : vérifiez HTTPS et les réglages du navigateur.')});
     }
-    return()=>{disposed=true;clearInterval(timer);window.removeEventListener('online',health);window.removeEventListener('offline',onOffline);window.removeEventListener('emostock-network-error',health);window.removeEventListener('beforeinstallprompt',prompt);window.removeEventListener('appinstalled',onInstalled)};
+    return()=>{disposed=true;clearInterval(timer);clearTimeout(retry);activeController?.abort();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('online',health);window.removeEventListener('offline',onOffline);window.removeEventListener('emostock-network-error',health);window.removeEventListener('beforeinstallprompt',prompt);window.removeEventListener('appinstalled',onInstalled)};
   },[]);
   async function requestInstall(){
     if(!install)return;

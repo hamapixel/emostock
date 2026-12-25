@@ -1,6 +1,7 @@
 from django.urls import path
-from core import views, employees, catalog, stock, purchases, cash, sales, quotes, returns, reports, backups, account
+from core import views, employees, catalog, stock, purchases, cash, sales, quotes, returns, reports, backups, account, notifications
 urlpatterns = [
+    path("api/notifications/", notifications.summary),
     path("api/reports/overview/", reports.overview),
     path("api/reports/my-workspace/", reports.my_workspace),
     path("api/reports/<str:kind>/", reports.report),
