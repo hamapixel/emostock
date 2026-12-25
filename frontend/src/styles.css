@@ -76,3 +76,13 @@
 .purchase-supplier-control>button{flex-shrink:0;padding:9px 12px;white-space:nowrap}
 .purchase-modal-compact{max-width:540px;width:min(540px,100%)}
 @media(max-width:600px){.purchase-supplier-control>button{padding:8px 10px}.purchase-modal-compact .form-grid{grid-template-columns:1fr}}
+
+.purchase-price-hint{display:block;line-height:1.4;margin-top:3px;overflow-wrap:anywhere}
+.purchase-use-price{padding:2px 0;min-height:0;font-size:.74rem;display:block;text-align:left}
+.purchase-payment-box{border:1px solid var(--border);border-radius:12px;padding:16px;display:grid;gap:12px;background:var(--panel)}
+.purchase-payment-box h2{display:flex;align-items:center;gap:8px}
+.purchase-pay-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.purchase-pay-choices button{min-height:40px;padding:8px}
+.purchase-payment-summary{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:var(--soft);padding:13px;border-radius:8px}
+.purchase-payment-summary>div{display:grid;gap:4px}.purchase-payment-summary strong{font-size:1rem;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.purchase-pay-choices{grid-template-columns:repeat(2,minmax(0,1fr))}.purchase-payment-box{padding:10px}}

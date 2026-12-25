@@ -37,10 +37,10 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Fiches fournisseurs (coordonnées, archivage, achats et dettes par fournisseur).
 - Bons de commande multiligne, sans mouvement de stock ni dette ; réceptions complètes ou partielles avec suivi des quantités reçues et à recevoir.
 - Achat direct sans commande ; chaque réception est soumise à validation, qui crée une entrée de stock unique et le montant dû au fournisseur dans la même transaction.
-- Règlements complets ou partiels rattachés à un achat validé, avec historique et protection contre les paiements en double ou le dépassement du reliquat. Pas d'acompte avant réception ; le journal de caisse sera intégré en P06.
+- Règlements complets ou partiels rattachés à un achat validé, avec historique et protection contre les paiements en double ou le dépassement du reliquat. Dès la saisie de la réception, choix Tout / Moitié / Autre / Crédit ; le règlement initial est enregistré atomiquement à la validation, par un utilisateur autorisé. Pas d’acompte avant réception ; le journal de caisse sera intégré en P06.
 - Prix unitaires FCFA par unité/conditionnement et total de ligne arrondi au franc le plus proche ; les prix et dettes sont masqués sans le droit de voir les prix d'achat.
 - Aperçus A4 avant impression des commandes et réceptions, filtres par période, dépôt, statut et recherche, pagination et cartes mobile.
-- Permissions serveur par dépôt ; le prix d'achat du catalogue n'est pas automatiquement modifié par une réception.
+- Permissions serveur par dépôt ; le prix d’achat du catalogue n’est pas automatiquement modifié par une réception. Chaque achat conserve son prix effectif ; le dernier prix validé et son unité sont proposés lors de la saisie. Une réception issue d’une commande peut utiliser un prix réel différent du prix commandé avec autorisation.
 
 ### Socle P01 conservé
 

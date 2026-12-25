@@ -221,6 +221,9 @@ class PurchaseDocument(models.Model):
     rejection_reason = models.CharField(max_length=500, blank=True)
     total = models.DecimalField(max_digits=14, decimal_places=0, default=0)
     paid = models.DecimalField(max_digits=14, decimal_places=0, default=0)
+    initial_payment_mode = models.CharField(max_length=10, choices=[("credit","Crédit"),("full","Tout"),("half","Moitié"),("custom","Autre")], default="credit")
+    initial_payment_amount = models.DecimalField(max_digits=14, decimal_places=0, default=0)
+    initial_payment_method = models.CharField(max_length=12, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="purchase_created")
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="purchase_reviewed")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -229,6 +232,8 @@ class PurchaseDocument(models.Model):
         ordering = ["-created_at","-id"]
         constraints = [
             models.CheckConstraint(condition=models.Q(total__gte=0,paid__gte=0,paid__lte=models.F("total")),name="purchase_amount_valid"),
+            models.CheckConstraint(condition=models.Q(initial_payment_amount__gte=0,initial_payment_amount__lte=models.F("total")),name="purchase_initial_amount_valid"),
+            models.CheckConstraint(condition=models.Q(kind="receipt")|models.Q(initial_payment_amount=0,initial_payment_mode="credit"),name="purchase_order_initial_payment_zero"),
             models.CheckConstraint(condition=models.Q(kind="order",order__isnull=True,status__in=["ordered","partial","received","cancelled"],paid=0,stock_document__isnull=True)|models.Q(kind="receipt",status__in=["pending","validated","rejected"]),name="purchase_document_kind_valid"),
             models.CheckConstraint(condition=models.Q(status="validated",stock_document__isnull=False)|(~models.Q(status="validated")&models.Q(stock_document__isnull=True,paid=0)),name="purchase_stock_link_valid"),
         ]

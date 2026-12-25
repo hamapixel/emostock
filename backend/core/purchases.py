@@ -6,7 +6,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
-from django.db.models import Q, F, Sum
+from django.db.models import Q, F, Sum, OuterRef, Subquery
 from django.http import JsonResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -47,8 +47,9 @@ def line_data(l,show,order=False):
 
 def document_data(d,show,detail=False):
     result={"id":d.pk,"reference":d.reference,"kind":d.kind,"kind_label":d.get_kind_display(),"status":d.status,"status_label":d.get_status_display(),"supplier":supplier_data(d.supplier),"warehouse":warehouse_data(d.warehouse),"order_id":d.order_id,"order_reference":d.order.reference if d.order else None,"stock_reference":d.stock_document.reference if d.stock_document else None,"supplier_reference":d.supplier_reference,"note":d.note,"rejection_reason":d.rejection_reason,"created_at":d.created_at.isoformat(),"created_by":name(d.created_by),"reviewed_at":d.reviewed_at.isoformat() if d.reviewed_at else None,"reviewed_by":name(d.reviewed_by)}
+    result["requires_payment_validation"]=d.status==S.PENDING and d.initial_payment_amount>0
     if show:
-        result.update(total=dt(d.total),paid=dt(d.paid),balance=dt(d.total-d.paid) if d.kind==K.RECEIPT and d.status==S.VALIDATED else None)
+        result.update(total=dt(d.total),paid=dt(d.paid),balance=dt(d.total-d.paid) if d.kind==K.RECEIPT and d.status==S.VALIDATED else None,initial_payment_mode=d.initial_payment_mode,initial_payment_amount=dt(d.initial_payment_amount),initial_payment_method=d.initial_payment_method)
         if d.kind==K.RECEIPT and d.status==S.VALIDATED:
             result["payment_status"]="paid" if d.total==d.paid else "partial" if d.paid else "unpaid"
     if detail:
@@ -151,14 +152,19 @@ def products(request):
     q=Product.objects.filter(active=True).select_related("unit").prefetch_related("packagings")
     search=request.GET.get("q","").strip()[:150]
     if search:q=q.filter(Q(name__icontains=search)|Q(reference__icontains=search)|Q(barcode_record__code__icontains=search)|Q(packagings__barcode_record__code__icontains=search)).distinct()
+    if financial(request):
+        latest=PurchaseLine.objects.filter(product_id=OuterRef("pk"),document__kind=K.RECEIPT,document__status=S.VALIDATED,document__warehouse__in=scope(request.user)).order_by("-document__reviewed_at","-id")
+        q=q.annotate(last_price=Subquery(latest.values("unit_price")[:1]),last_factor=Subquery(latest.values("factor")[:1]),last_unit=Subquery(latest.values("unit_label")[:1]))
     result=[]
     for p in q[:30]:
         row={"id":p.pk,"name":p.name,"reference":p.reference,"unit":p.unit.code,"packagings":[{"id":v.pk,"name":v.name,"factor":dt(v.factor)} for v in p.packagings.all() if v.active]}
-        if financial(request):row["purchase_price"]=dt(p.purchase_price)
+        if financial(request):
+            row["purchase_price"]=dt(p.purchase_price)
+            row["last_purchase"]={"price":dt(p.last_price),"factor":dt(p.last_factor),"unit":p.last_unit} if p.last_price is not None else None
         result.append(row)
     return JsonResponse({"items":result})
 
-def make_lines(document,rows,order=None):
+def make_lines(document,rows,order=None,allow_price_override=False):
     if not isinstance(rows,list) or not 1<=len(rows)<=100 or any(not isinstance(r,dict) for r in rows):fail("Ajoutez entre 1 et 100 lignes valides.")
     if order:
         ids=[as_id(r.get("order_line_id"),"Ligne de commande") for r in rows]
@@ -178,6 +184,9 @@ def make_lines(document,rows,order=None):
             p=origin.product
             if not p.active:fail(f"{origin.designation} est archivé.")
             factor,label,price=origin.factor,origin.unit_label,origin.unit_price
+            if "unit_price" in row:
+                if not allow_price_override:fail("Vous n’êtes pas autorisé à modifier le prix de la réception.")
+                price=amount(row["unit_price"],"Prix unitaire réel",required=True)
             used=origin.received_lines.filter(document__status__in=[S.PENDING,S.VALIDATED]).aggregate(qty=Sum("quantity"))["qty"] or Decimal(0)
             if quantity>origin.quantity-used:fail(f"{origin.designation} : quantité supérieure au reliquat disponible.")
             designation,product_reference,base_unit=origin.designation,origin.product_reference,origin.base_unit
@@ -195,6 +204,20 @@ def make_lines(document,rows,order=None):
         if total>=LIMIT:fail("Montant total trop élevé.")
         PurchaseLine.objects.create(document=document,order_line=origin,product=p,designation=designation,product_reference=product_reference,quantity=quantity,unit_label=label,factor=factor,base_quantity=base,base_unit=base_unit,unit_price=price,line_total=line_total)
     document.total=total;document.save(update_fields=["total"])
+
+def set_initial_payment(d,data,request):
+    mode=data.get("payment_mode","credit")
+    if mode not in ("credit","full","half","custom"):fail("Choix de paiement invalide.")
+    if mode=="credit":return
+    if d.kind!=K.RECEIPT:fail("Le règlement initial est réservé aux achats/réceptions.")
+    if not allowed(request,"purchases.pay","prices.purchase.view"):fail("Vous n’êtes pas autorisé à enregistrer ce règlement.")
+    method=data.get("payment_method")
+    if method not in SupplierPayment.Method.values:fail("Mode de règlement invalide.")
+    value=d.total if mode=="full" else d.total//Decimal(2) if mode=="half" else amount(data.get("payment_amount"),"Montant versé",required=True,positive=True)
+    if value<0 or value>d.total:fail("Le paiement initial dépasse le total de l’achat.")
+    if mode=="half" and value==0:fail("Le montant est trop faible pour un règlement par moitié.")
+    d.initial_payment_mode=mode;d.initial_payment_amount=value;d.initial_payment_method=method
+    d.save(update_fields=["initial_payment_mode","initial_payment_amount","initial_payment_method"])
 
 @require_http_methods(["GET","POST"])
 def documents(request):
@@ -217,6 +240,7 @@ def documents(request):
         return JsonResponse(result)
     data=body(request);kind=data.get("kind")
     if kind not in K.values:return error("Type de document invalide.")
+    if data.get("payment_mode","credit")!="credit" and not allowed(request,"prices.purchase.view","purchases.pay"):return forbidden()
     linked=kind==K.RECEIPT and data.get("order_id") not in (None,"")
     if linked:
         if not (allowed(request,"purchases.receive") or allowed(request,"purchases.create")):return forbidden()
@@ -241,7 +265,8 @@ def documents(request):
             if existing:return JsonResponse({"document":document_data(existing,show,True)})
             d=PurchaseDocument.objects.create(request_key=key,reference="TMP-"+key.hex,kind=kind,status=S.ORDERED if kind==K.ORDER else S.PENDING,supplier=supplier,warehouse=warehouse,order=order,supplier_reference=str_field(data,"supplier_reference",80,False),note=str_field(data,"note",500,False),created_by=request.user)
             reference("BCF" if kind==K.ORDER else "ACH",d)
-            make_lines(d,data.get("lines"),order)
+            make_lines(d,data.get("lines"),order,allow_price_override=allowed(request,"purchases.create","prices.purchase.view"))
+            set_initial_payment(d,data,request)
             log(request,"purchase.created",{"id":d.pk,"reference":d.reference,"kind":kind})
         return JsonResponse({"document":document_data(d,show,True)},status=201)
     except ValidationError as exc:return fail_response(exc)
@@ -286,6 +311,8 @@ def review(request,pk):
                 order=PurchaseDocument.objects.select_for_update().filter(pk=d.order_id).first() if d.order_id else None
                 if action=="reject":d.rejection_reason=str_field(data,"reason",500)
                 else:
+                    if d.initial_payment_amount>0 and not allowed(request,"purchases.pay","prices.purchase.view"):
+                        return error("Cette réception inclut un règlement. Un utilisateur autorisé à payer doit la valider.",403)
                     lines=list(d.lines.select_related("order_line").order_by("product_id"))
                     if order:
                         if order.status not in OPEN:fail("Commande clôturée.")
@@ -301,6 +328,11 @@ def review(request,pk):
                     apply_stock(st,request.user)
                     d.stock_document=st
                     log(request,"stock.validated",{"document_id":st.pk,"reference":st.reference,"purchase_id":d.pk})
+            if action=="validate" and d.initial_payment_amount>0:
+                initial_key=uuid.uuid4()
+                p=SupplierPayment.objects.create(document=d,request_key=initial_key,reference="TMP-"+initial_key.hex,amount=d.initial_payment_amount,method=d.initial_payment_method,note="Règlement initial à la validation",created_by=request.user)
+                reference("RFF",p);d.paid=d.initial_payment_amount
+                log(request,"purchase.payment",{"document_id":d.pk,"payment":p.reference,"amount":dt(p.amount)})
             d.status=target;d.reviewed_by=request.user;d.reviewed_at=timezone.now();d.save()
             if action=="validate" and d.order_id:
                 complete=True

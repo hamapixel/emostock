@@ -120,3 +120,49 @@ class PurchaseTests(TestCase):
         self.assertEqual(document["supplier_reference"],"")
         self.assertEqual(document["note"],"")
         self.assertEqual(document["supplier"]["id"],supplier["id"])
+    def initial_purchase(self,mode,price="500",quantity="10",amount=None):
+        return self.post("documents/",{"kind":"receipt","request_key":str(uuid.uuid4()),"supplier_id":self.supplier.pk,"warehouse_id":self.w.pk,"lines":[{"product_id":self.p.pk,"quantity":quantity,"unit_price":price}],"payment_mode":mode,"payment_method":"cash","payment_amount":amount})
+    def test_initial_payment_modes_recorded_once_on_validation(self):
+        for mode,custom,expected in [("full",None,"5000"),("half",None,"2500"),("custom","1200","1200"),("credit",None,"0")]:
+            r=self.initial_purchase(mode,amount=custom);self.assertEqual(r.status_code,201,r.content)
+            doc=r.json()["document"]
+            self.assertEqual(doc["initial_payment_amount"],expected)
+            self.assertEqual(doc["paid"],"0")
+            self.assertEqual(doc["status"],"pending")
+            self.assertFalse(SupplierPayment.objects.filter(document_id=doc["id"]).exists())
+            first=self.review(doc["id"]);self.assertEqual(first.status_code,200,first.content)
+            self.assertEqual(first.json()["document"]["paid"],expected)
+            self.assertEqual(first.json()["document"]["balance"],str(5000-int(expected)))
+            self.assertEqual(self.review(doc["id"]).status_code,200)
+            self.assertEqual(SupplierPayment.objects.filter(document_id=doc["id"]).count(),1 if int(expected)>0 else 0)
+        self.assertEqual(self.balance(),40)
+        self.assertEqual(self.initial_purchase("custom",amount="5001").status_code,400)
+    def test_latest_purchase_price_and_catalog_history(self):
+        self.p.purchase_price=200;self.p.save(update_fields=["purchase_price"])
+        first=self.initial_purchase("credit",price="200").json()["document"]
+        self.review(first["id"])
+        second=self.initial_purchase("credit",price="500").json()["document"]
+        self.review(second["id"])
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.purchase_price,200)
+        self.assertEqual(PurchaseLine.objects.get(document_id=first["id"]).unit_price,200)
+        found=self.client.get("/api/purchases/products/?q=Ampoule").json()["items"][0]
+        self.assertEqual(found["last_purchase"]["price"],"500")
+        self.assertEqual(found["purchase_price"],"200")
+        order=self.create()
+        receipt=self.post("documents/",{"kind":"receipt","request_key":str(uuid.uuid4()),"order_id":order["id"],"lines":[{"order_line_id":order["lines"][0]["id"],"quantity":"1","unit_price":"6000"}]})
+        self.assertEqual(receipt.status_code,201,receipt.content)
+        self.assertEqual(receipt.json()["document"]["total"],"6000")
+        self.assertEqual(PurchaseLine.objects.get(document_id=order["id"]).unit_price,5000)
+    def test_initial_payment_authorization_and_atomicity(self):
+        r=self.initial_purchase("full")
+        doc=r.json()["document"]
+        worker=get_user_model().objects.create_user("validator",password="Password-123!")
+        EmployeeProfile.objects.create(user=worker,role="warehouse",permissions=["purchases.view","purchases.receive"],must_change_password=False)
+        self.client.force_login(worker)
+        self.assertEqual(self.review(doc["id"]).status_code,403)
+        self.assertEqual(self.balance(),0)
+        self.assertEqual(SupplierPayment.objects.count(),0)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.review(doc["id"]).status_code,200)
+        self.assertEqual(self.balance(),10)
