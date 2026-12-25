@@ -2,7 +2,7 @@
 import uuid
 from decimal import Decimal, ROUND_HALF_UP
 from django.db import IntegrityError, transaction
-from django.db.models import Q, F, Sum
+from django.db.models import Q, F, Sum, Exists, OuterRef
 from django.http import JsonResponse
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -40,14 +40,14 @@ def customer_data(c):
 def payment_status(s):return "paid" if s.paid==s.total else "partial" if s.paid else "unpaid"
 def payment_data(p):
     linked=getattr(p,"cash_movement",None)
-    return {"reference":p.reference,"amount":dt(p.amount),"method":p.method,"method_label":p.get_method_display(),"created_at":p.created_at.isoformat(),"created_by":name(p.created_by),"cash_reference":linked.session.reference if linked else None}
+    return {"id":p.pk,"reference":p.reference,"sale_id":p.sale_id,"sale_reference":p.sale.reference,"amount":dt(p.amount),"method":p.method,"method_label":p.get_method_display(),"created_at":p.created_at.isoformat(),"created_by":name(p.created_by),"cash_reference":linked.session.reference if linked else None,"kind":linked.kind if linked else "sale_payment"}
 def sale_data(s,detail=False):
     result={"id":s.pk,"reference":s.reference,"customer_id":s.customer_id,"customer_name":s.customer_name,"customer_phone":s.customer_phone,"customer_address":s.customer_address,"warehouse":warehouse_data(s.warehouse),"created_by":name(s.created_by),"created_at":s.created_at.isoformat(),"subtotal":dt(s.subtotal),"discount":dt(s.discount),"total":dt(s.total),"paid":dt(s.paid),"balance":dt(s.total-s.paid),"payment_status":payment_status(s),"stock_reference":s.stock_document.reference,"cash_reference":s.session.reference,"note":s.note}
     if detail:
         quote=getattr(s,"source_quote",None)
         result["quote_reference"]=quote.reference if quote else None
         result["lines"]=[{"id":l.pk,"product_id":l.product_id,"designation":l.designation,"reference":l.product_reference,"quantity":dt(l.quantity),"unit_label":l.unit_label,"base_quantity":dt(l.base_quantity),"base_unit":l.base_unit,"unit_price":dt(l.unit_price),"line_total":dt(l.line_total),"invoice_quantity":dt(l.invoice_quantity),"invoice_unit":l.invoice_unit,"invoice_unit_price":dt(l.invoice_unit_price)} for l in s.lines.order_by("id")]
-        result["payments"]=[payment_data(p) for p in s.payments.select_related("created_by","cash_movement__session")]
+        result["payments"]=[payment_data(p) for p in s.payments.select_related("sale","created_by","cash_movement__session")]
     return result
 
 def query(user):return sales_for(user).select_related("customer","warehouse","created_by","session","stock_document")
@@ -112,8 +112,17 @@ def customers(request):
         if search:q=q.filter(Q(name__icontains=search)|Q(phone__icontains=search)|Q(reference__icontains=search))
         active=request.GET.get("active")
         if active in ("true","false"):q=q.filter(active=active=="true")
-        rows,meta=paginate(q,request)
-        return JsonResponse({"items":[customer_data(c) for c in rows],**meta})
+        scoped=in_scope(request.user)
+        if request.GET.get("debt")=="true":
+            q=q.filter(Exists(scoped.filter(customer_id=OuterRef("pk"),paid__lt=F("total"))))
+        rows,meta=paginate(q,request);rows=list(rows)
+        sums={v["customer_id"]:v for v in scoped.filter(customer_id__in=[c.pk for c in rows]).values("customer_id").annotate(total_amount=Sum("total"),paid_amount=Sum("paid"))}
+        items=[]
+        for c in rows:
+            v=sums.get(c.pk,{})
+            total=v.get("total_amount") or Decimal(0);paid=v.get("paid_amount") or Decimal(0)
+            items.append({**customer_data(c),"balance":dt(total-paid)})
+        return JsonResponse({"items":items,**meta})
     if not allowed(request,"clients.create"):return forbidden()
     try:
         with transaction.atomic():
@@ -133,9 +142,12 @@ def customer_detail(request,pk):
         totals=q.aggregate(total=Sum("total"),paid=Sum("paid"))
         total=totals["total"] or Decimal(0);paid=totals["paid"] or Decimal(0)
         q=filter_paid(q,request.GET.get("payment_status"))
+        search=request.GET.get("q","").strip()[:150]
+        if search:q=q.filter(reference__icontains=search)
+        q=q.select_related("created_by")
         rows,meta=paginate(q,request)
         visible=set(sales_for(request.user).filter(pk__in=[s.pk for s in rows]).values_list("pk",flat=True))
-        invoices=[{"id":s.pk,"reference":s.reference,"created_at":s.created_at.isoformat(),"total":dt(s.total),"paid":dt(s.paid),"balance":dt(s.total-s.paid),"payment_status":payment_status(s),"can_open":s.pk in visible} for s in rows]
+        invoices=[{**invoice_data(s),"can_open":s.pk in visible} for s in rows]
         return JsonResponse({"customer":customer_data(c),"stats":{"total":dt(total),"paid":dt(paid),"balance":dt(total-paid)},"items":invoices,**meta})
     if not allowed(request,"clients.edit"):return forbidden()
     try:
@@ -151,7 +163,11 @@ def customer_detail(request,pk):
         return JsonResponse({"customer":customer_data(c)})
     except ValidationError as exc:return fail_response(exc)
 
+def invoice_data(s):
+    return {"id":s.pk,"reference":s.reference,"created_at":s.created_at.isoformat(),"total":dt(s.total),"paid":dt(s.paid),"balance":dt(s.total-s.paid),"payment_status":payment_status(s),"created_by":name(s.created_by)}
+
 def filter_paid(q,status):
+    if status=="due":return q.filter(paid__lt=F("total"))
     if status=="paid":return q.filter(paid=F("total"))
     if status=="partial":return q.filter(paid__gt=0,paid__lt=F("total"))
     if status=="unpaid":return q.filter(paid=0,total__gt=0)
@@ -282,3 +298,66 @@ def preview(request,pk):
     if not s:return error("Vente introuvable.",404)
     response=JsonResponse({"sale":sale_data(s,True),"branding":brand_data(brand(),private=True)})
     response["Cache-Control"]="no-store";return response
+
+
+def payment_query(user):
+    return SalePayment.objects.filter(sale__warehouse__in=scope(user)).select_related("sale","created_by","cash_movement__session")
+
+@require_POST
+def pay(request,pk):
+    """A later payment belongs only to this invoice and the receiving user's current cash session."""
+    if not allowed(request,"clients.view","clients.pay","cash.manage_own"):return forbidden()
+    data=body(request)
+    try:
+        key=key_for(data)
+        value=amount(data.get("amount"),"Montant versé",required=True,positive=True)
+        method=data.get("method","cash")
+        if method not in SupplierPayment.Method.values:fail("Mode de règlement invalide.")
+        note=str_field(data,"note",300,False)
+        with transaction.atomic():
+            s=in_scope(request.user).select_for_update().filter(pk=pk,customer__isnull=False).first()
+            if not s:return error("Facture introuvable.",404)
+            previous=s.payments.filter(request_key=key,created_by=request.user).first()
+            if previous:
+                if previous.amount!=value or previous.method!=method or previous.cash_movement.kind!=CashMovement.Kind.DEBT_PAYMENT:return error("Ce règlement a déjà été enregistré avec des données différentes.",409)
+                return JsonResponse({"invoice":invoice_data(s),"payment":payment_data(previous)})
+            balance=s.total-s.paid
+            if value>balance:fail(f"Le montant versé dépasse le reste à payer : {dt(balance)} F.")
+            session=require_current_session(request.user)
+            p=SalePayment.objects.create(sale=s,request_key=key,reference="TMP-"+key.hex,amount=value,method=method,created_by=request.user)
+            ref(p,"REC")
+            post_movement(session,request.user,CashMovement.Kind.DEBT_PAYMENT,CashMovement.Direction.IN,method,value,
+                f"Règlement {s.reference}"+(f" · {note}" if note else ""),sale_payment=p)
+            s.paid+=value;s.save(update_fields=["paid"])
+            log(request,"sale.payment",{"sale_id":s.pk,"reference":s.reference,"receipt":p.reference,"amount":dt(value),"balance":dt(s.total-s.paid)})
+        return JsonResponse({"invoice":invoice_data(s),"payment":payment_data(p)},status=201)
+    except ValidationError as exc:return fail_response(exc)
+    except IntegrityError:return error("Règlement en conflit. Actualisez la facture.",409)
+
+@require_GET
+def customer_payments(request,pk):
+    if not customer_allowed(request):return forbidden()
+    if not Customer.objects.filter(pk=pk).exists():return error("Client introuvable.",404)
+    q=payment_query(request.user).filter(sale__customer_id=pk)
+    search=request.GET.get("q","").strip()[:150]
+    if search:q=q.filter(Q(reference__icontains=search)|Q(sale__reference__icontains=search)|Q(created_by__username__icontains=search))
+    method=request.GET.get("method")
+    if method in SupplierPayment.Method.values:q=q.filter(method=method)
+    rows,meta=paginate(q,request)
+    return JsonResponse({"items":[payment_data(p) for p in rows],**meta})
+
+@require_GET
+def receipt(request,pk):
+    if not allowed(request,"documents.print") or not (customer_allowed(request) or view_allowed(request)):return forbidden()
+    permitted=Q(sale_id__in=sales_for(request.user).values("pk"))
+    if customer_allowed(request):permitted|=Q(sale__customer__isnull=False)
+    p=payment_query(request.user).filter(permitted,pk=pk).first()
+    if not p:return error("Reçu introuvable.",404)
+    # Receipt amounts are historical: subsequent payments must not change this receipt.
+    previous=p.sale.payments.filter(pk__lt=p.pk).aggregate(value=Sum("amount"))["value"] or Decimal(0)
+    balance_before=p.sale.total-previous
+    data={**payment_data(p),"customer_name":p.sale.customer_name,"customer_phone":p.sale.customer_phone,"customer_address":p.sale.customer_address,
+          "invoice_total":dt(p.sale.total),"balance_before":dt(balance_before),"balance_after":dt(balance_before-p.amount)}
+    response=JsonResponse({"payment":data,"branding":brand_data(brand(),private=True)})
+    response["Cache-Control"]="no-store"
+    return response
