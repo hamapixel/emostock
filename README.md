@@ -50,7 +50,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Propriétaire et utilisateurs autorisés : historique par vendeur et date (aujourd’hui, hier, avant-hier, période), clôture exceptionnelle motivée d’une autre caisse, vérification des écarts et notifications de caisse non clôturée.
 - Aperçu A4 du journal, auteur/imprimeur, filtres, pagination, cartes mobiles. Les ventes sont rattachées à la caisse en P07 ; les règlements de dettes ultérieurs arrivent en P09.
 
-## P07 — Point de vente et factures (à valider)
+## P07 — Point de vente et factures (validée)
 
 - Depuis Ventes > Nouvelle vente, le POS occupe tout l’écran sans sidebar, avec retour vers l’historique. Les autres écrans conservent la navigation habituelle. Saisie des articles en tableau horizontal sur ordinateur, cartes sur téléphone, recherche paginée et instantanée par nom/référence/code-barres, conditionnements, stock disponible, nouveaux clients et produits sans quitter le POS. Le nouveau produit a un stock nul jusqu’à une entrée validée.
 - Raccourcis du POS : F2 recherche, F3 nouvelle ligne distincte, F4 client, F6 paiement, F8 nouveau produit (si autorisé), F9 validation, flèches/Entrée dans les résultats, Tab entre les champs, Échap pour fermer une recherche ou une fenêtre. Les boutons restent disponibles sur mobile ; certains navigateurs/claviers peuvent intercepter une touche de fonction.
@@ -59,7 +59,15 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Caisse journalière requise, y compris pour une vente à crédit. Tout / Moitié / Autre / Crédit ; espèces, Mobile Money, virement, chèque ou autre. La monnaie rendue est calculée à l’écran mais seul le montant net encaissé alimente la caisse.
 - Facture, sortie de stock et règlement initial forment une seule transaction ; contrôle du stock réel, droits par vendeur et dépôt, clé idempotente. Pas de crédit anonyme ni de paiement supérieur au total.
 - Historique de ventes avec filtres de date, vendeur, dépôt, statut ; fiche de vente, détail de ses articles et règlements, aperçu A4 imprimable avec identité et imprimeur.
-- Fiches clients et factures payées, partielles, impayées ; reliquat indépendant par facture. Les encaissements ultérieurs sont prévus en P09, proformas P08, retours P10, bénéfices et rapports P11.
+- Fiches clients et factures payées, partielles, impayées ; reliquat indépendant par facture. Les encaissements ultérieurs sont prévus en P09, retours P10, bénéfices et rapports P11.
+
+## P08 — Proformas (à valider)
+
+- Écran Proformas avec recherche, pagination, filtres vendeur/dépôt/statut/période et fiches détaillées. Création et modification plein écran à partir du même éditeur rapide que le POS (F2/F3/F4/F6/F8/F9). Références techniques masquées dans le panier et la recherche, quantité affichée sous la désignation (« Qté dispo : 1 500 PCS »). Un client identifié est obligatoire ; les proformas n’expirent pas.
+- Références PRO-AAAA-000001, lignes et tarifs figés, remises autorisées, conversion exacte des conditionnements, aperçu A4 avec identité du vendeur, client et utilisateur imprimeur ; indication explicite qu’il ne s’agit pas d’une facture de vente.
+- Aucune réservation de stock, dette ou caisse à la création ; produits en rupture autorisés dans une proposition. Modification et annulation possibles avant conversion, sans limite de temps. Les dates de validité héritées de la première version ne bloquent plus aucune proforma.
+- Conversion en facture depuis la fiche : choix Tout/Moitié/Autre/Crédit, caisse ouverte obligatoire, vérification du stock disponible, tarifs et quantités de la proforma conservés. La conversion, la sortie et l’encaissement sont atomiques et protégés contre les doubles conversions, même sur deux requêtes différentes. La proforma reste consultable avec la référence de facture liée.
+- Les vendeurs voient leurs propres proformas dans les dépôts autorisés ; les utilisateurs disposant de la lecture globale des ventes voient aussi celles de leurs vendeurs. Les modifications s’appuient sur une version pour éviter les écrasements simultanés.
 
 ### Socle P01 conservé
 
@@ -70,7 +78,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Tableau de bord initial, sidebar rétractable, mobile responsive, thème clair/sombre/automatique.
 - Journal des connexions et modifications d'identité.
 
-Les indicateurs commerciaux ne sont pas simulés : les proformas, règlements ultérieurs, retours et rapports arriveront dans les phases suivantes (voir [feuille de route](docs/ROADMAP.md)).
+Les indicateurs commerciaux ne sont pas simulés : les règlements ultérieurs, retours et rapports arriveront dans les phases suivantes (voir [feuille de route](docs/ROADMAP.md)).
 
 ## Démarrage local — Windows PowerShell
 
@@ -80,7 +88,7 @@ Prérequis : Git, Python et Docker Desktop démarré.
 git clone https://github.com/hamapixel/emostock.git
 cd emostock
 git fetch origin
-git switch --track origin/feature/p07-pos-sales
+git switch --track origin/feature/p08-proformas
 if (!(Test-Path .env)) {
     Copy-Item .env.example .env
     $secret = python -c "import secrets; print(secrets.token_urlsafe(64))"
@@ -99,11 +107,11 @@ Pour actualiser une branche déjà récupérée sans écraser vos modifications 
 ```powershell
 git status --short
 git fetch origin
-git switch feature/p07-pos-sales
-git pull --ff-only origin feature/p07-pos-sales
+git switch feature/p08-proformas
+git pull --ff-only origin feature/p08-proformas
 docker compose up -d --build
 git rev-parse HEAD
-git rev-parse origin/feature/p07-pos-sales
+git rev-parse origin/feature/p08-proformas
 ```
 
 Les deux derniers SHA doivent être identiques si aucune modification locale n'est en attente. Les données PostgreSQL sont conservées dans le volume `pgdata`. Ne pas exécuter `docker compose down -v` sauf pour effacer volontairement la base.
@@ -128,7 +136,7 @@ docker compose exec backend python manage.py reset_owner_2fa NOM_UTILISATEUR
 
 Cette opération exige une confirmation et invalide les sessions pour réinscrire le propriétaire. Ne jamais partager la clé TOTP, les codes de secours, la base de données ou le fichier .env. La clé de chiffrement de la 2FA est dérivée de DJANGO_SECRET_KEY : la conserver avec les sauvegardes.
 
-## Vérifications de P01 à P07
+## Vérifications de P01 à P08
 
 - Django check, migrations et tests unitaires de connexion, CSRF, blocage, TOTP, codes de secours, permissions et personnalisation.
 - TypeScript et build Vite.

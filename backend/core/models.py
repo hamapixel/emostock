@@ -398,3 +398,53 @@ class SalePayment(models.Model):
     class Meta:
         ordering = ["-created_at","-id"]
         constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0),name="sale_payment_positive")]
+
+class Quote(models.Model):
+    class Status(models.TextChoices):
+        OPEN = "open", "En cours"
+        CONVERTED = "converted", "Convertie"
+        CANCELLED = "cancelled", "Annulée"
+    request_key = models.UUIDField(unique=True)
+    reference = models.CharField(max_length=40, unique=True)
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="quotes")
+    customer_name = models.CharField(max_length=150)
+    customer_phone = models.CharField(max_length=30, blank=True)
+    customer_address = models.CharField(max_length=240, blank=True)
+    warehouse = models.ForeignKey(Warehouse,on_delete=models.PROTECT)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,related_name="quotes_created")
+    subtotal = models.DecimalField(max_digits=14,decimal_places=0)
+    discount = models.DecimalField(max_digits=14,decimal_places=0,default=0)
+    total = models.DecimalField(max_digits=14,decimal_places=0)
+    note = models.CharField(max_length=500,blank=True)
+    status = models.CharField(max_length=12,choices=Status.choices,default=Status.OPEN)
+    # Legacy P08 date retained for compatibility; quotes no longer expire.
+    valid_until = models.DateField(null=True,blank=True)
+    version = models.PositiveIntegerField(default=1)
+    converted_sale = models.OneToOneField(Sale,on_delete=models.PROTECT,null=True,blank=True,related_name="source_quote")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    class Meta:
+        ordering = ["-created_at","-id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(subtotal__gte=0,discount__gte=0,total__gte=0,total=models.F("subtotal")-models.F("discount")),name="quote_amount_valid"),
+            models.CheckConstraint(condition=(models.Q(status="converted",converted_sale__isnull=False)|models.Q(status__in=["open","cancelled"],converted_sale__isnull=True)),name="quote_status_valid"),
+        ]
+
+class QuoteLine(models.Model):
+    quote = models.ForeignKey(Quote,on_delete=models.PROTECT,related_name="lines")
+    product = models.ForeignKey(Product,on_delete=models.PROTECT)
+    packaging = models.ForeignKey(Packaging,on_delete=models.PROTECT,null=True,blank=True)
+    designation = models.CharField(max_length=180)
+    product_reference = models.CharField(max_length=80)
+    quantity = models.DecimalField(max_digits=18,decimal_places=6)
+    unit_label = models.CharField(max_length=60)
+    factor = models.DecimalField(max_digits=18,decimal_places=6)
+    base_quantity = models.DecimalField(max_digits=18,decimal_places=6)
+    base_unit = models.CharField(max_length=15)
+    unit_price = models.DecimalField(max_digits=14,decimal_places=0)
+    line_total = models.DecimalField(max_digits=14,decimal_places=0)
+    invoice_quantity = models.DecimalField(max_digits=18,decimal_places=6)
+    invoice_unit = models.CharField(max_length=60)
+    invoice_unit_price = models.DecimalField(max_digits=14,decimal_places=0)
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(quantity__gt=0,factor__gt=0,base_quantity__gt=0,unit_price__gte=0,line_total__gte=0,invoice_quantity__gt=0,invoice_unit_price__gte=0),name="quote_line_valid")]

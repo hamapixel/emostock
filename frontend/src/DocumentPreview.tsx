@@ -9,11 +9,11 @@ const dateTime=(value:string)=>new Intl.DateTimeFormat('fr-FR',{dateStyle:'short
 export default function DocumentPreview({onClose,branding,title,reference,printedBy,status,children,loading,error}:{onClose:()=>void;branding?:Brand;title:string;reference?:string;printedBy:string;status?:{label:string;kind:string};children?:ReactNode;loading:boolean;error:string}){
  const [printedAt,setPrintedAt]=useState(()=>new Date().toISOString()),[loadedLogo,setLoadedLogo]=useState<string|null>(null),[failedLogo,setFailedLogo]=useState<string|null>(null);
  const closeRef=useRef<HTMLButtonElement>(null),dialogRef=useRef<HTMLDivElement>(null),closeHandler=useRef(onClose);
+ const initialScroll=useRef({x:window.scrollX,y:window.scrollY}),initialFocus=useRef(document.activeElement instanceof HTMLElement?document.activeElement:null);
  closeHandler.current=onClose;
  useEffect(()=>{
-  const prev=document.activeElement instanceof HTMLElement?document.activeElement:null;
-  const previousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';
-  closeRef.current?.focus();
+  const previousOverflow=document.body.style.overflow;document.body.style.overflow='auto';
+  window.scrollTo(0,0);closeRef.current?.focus({preventScroll:true});
   function keydown(e:KeyboardEvent){
    if(e.key==='Escape'){e.preventDefault();closeHandler.current()}
    if(e.key==='Tab'){
@@ -24,7 +24,7 @@ export default function DocumentPreview({onClose,branding,title,reference,printe
    }
   }
   document.addEventListener('keydown',keydown);
-  return()=>{document.removeEventListener('keydown',keydown);document.body.style.overflow=previousOverflow;prev?.focus()};
+  return()=>{document.removeEventListener('keydown',keydown);document.body.style.overflow=previousOverflow;requestAnimationFrame(()=>{if(!document.querySelector('.document-preview-overlay')){window.scrollTo(initialScroll.current.x,initialScroll.current.y);initialFocus.current?.focus({preventScroll:true})}})};
  },[]);
  const ready=!loading&&!error&&!!branding&&(!branding.logo_url||loadedLogo===branding.logo_url||failedLogo===branding.logo_url);
  function print(){if(!ready)return;flushSync(()=>setPrintedAt(new Date().toISOString()));window.print()}
