@@ -94,7 +94,7 @@ def warehouse_update(request,pk):
             if not w:return error("Dépôt introuvable.",404)
             active=data.get("active",w.active)
             if not isinstance(active,bool):fail("Statut invalide.")
-            if not active and (w.balances.filter(quantity__gt=0).exists() or StockDocument.objects.filter(Q(warehouse=w)|Q(destination=w),status=S.PENDING).exists()):fail("Videz le dépôt et traitez ses mouvements en attente avant de l’archiver.")
+            if not active and (w.balances.filter(quantity__gt=0).exists() or StockDocument.objects.filter(Q(warehouse=w)|Q(destination=w),status=S.PENDING).exists() or w.purchasedocument_set.filter(status__in=["ordered","partial","pending"]).exists()):fail("Videz le dépôt et traitez ses mouvements en attente avant de l’archiver.")
             w.name=str_field(data,"name",100);w.address=str_field(data,"address",240,False);w.active=active;w.save()
             for b in w.balances.select_for_update().order_by("product_id"):refresh_alert(b)
             log(request,"stock.warehouse_updated",{"warehouse_id":w.pk,"active":active})
