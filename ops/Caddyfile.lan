@@ -1,8 +1,11 @@
 {
-    auto_https disable_redirects
-    skip_install_trust
+	auto_https disable_redirects
+	skip_install_trust
+	# IP clients omit SNI; Docker's destination address is not the host LAN IP.
+	default_sni {$LAN_IP}
 }
-https://{$LAN_IP}:{$LAN_HTTPS_PORT}, https://localhost:{$LAN_HTTPS_PORT}, https://127.0.0.1:{$LAN_HTTPS_PORT} {
-    tls internal
-    reverse_proxy frontend:8080
+
+https://{$LAN_IP}:{$LAN_HTTPS_PORT}, https://localhost:{$LAN_HTTPS_PORT} {
+	tls internal
+	reverse_proxy frontend:8080
 }
