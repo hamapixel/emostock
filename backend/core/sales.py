@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
-from .models import Customer,Sale,SaleLine,SalePayment,Product,Packaging,Category,Unit,CatalogBarcode,Warehouse,StockDocument,StockDocumentLine,StockBalance,CashSession,CashMovement,SupplierPayment
+from .models import Customer,Sale,SaleLine,SalePayment,Product,Packaging,Category,Unit,CatalogBarcode,Warehouse,StockDocument,StockDocumentLine,StockBalance,CashSession,CashMovement,SupplierPayment,Quote
 from .catalog import allowed,forbidden,amount,decimal_text as dt,str_field,log,fail,barcode_of
 from .employees import paginate
 from .stock import scope,warehouse_data,as_id,fail_response,name,assign_document_reference,apply_stock
@@ -18,6 +18,7 @@ from .views import body,error,brand,brand_data
 
 LIMIT=Decimal("100000000000000")
 def create_allowed(request):return allowed(request,"sales.create")
+def quote_allowed(request):return allowed(request,"quotes.manage")
 def view_allowed(request):return allowed(request,"sales.view_own") or allowed(request,"sales.view_all")
 def customer_allowed(request):return allowed(request,"clients.view")
 def key_for(data):
@@ -43,6 +44,8 @@ def payment_data(p):
 def sale_data(s,detail=False):
     result={"id":s.pk,"reference":s.reference,"customer_id":s.customer_id,"customer_name":s.customer_name,"customer_phone":s.customer_phone,"customer_address":s.customer_address,"warehouse":warehouse_data(s.warehouse),"created_by":name(s.created_by),"created_at":s.created_at.isoformat(),"subtotal":dt(s.subtotal),"discount":dt(s.discount),"total":dt(s.total),"paid":dt(s.paid),"balance":dt(s.total-s.paid),"payment_status":payment_status(s),"stock_reference":s.stock_document.reference,"cash_reference":s.session.reference,"note":s.note}
     if detail:
+        quote=getattr(s,"source_quote",None)
+        result["quote_reference"]=quote.reference if quote else None
         result["lines"]=[{"id":l.pk,"product_id":l.product_id,"designation":l.designation,"reference":l.product_reference,"quantity":dt(l.quantity),"unit_label":l.unit_label,"base_quantity":dt(l.base_quantity),"base_unit":l.base_unit,"unit_price":dt(l.unit_price),"line_total":dt(l.line_total),"invoice_quantity":dt(l.invoice_quantity),"invoice_unit":l.invoice_unit,"invoice_unit_price":dt(l.invoice_unit_price)} for l in s.lines.order_by("id")]
         result["payments"]=[payment_data(p) for p in s.payments.select_related("created_by","cash_movement__session")]
     return result
@@ -51,13 +54,16 @@ def query(user):return sales_for(user).select_related("customer","warehouse","cr
 
 @require_GET
 def options(request):
-    if not (create_allowed(request) or view_allowed(request) or customer_allowed(request)):return forbidden()
+    if not (create_allowed(request) or view_allowed(request) or customer_allowed(request) or quote_allowed(request)):return forbidden()
     session=CashSession.objects.filter(user=request.user,status="open").first()
     result={"warehouses":[warehouse_data(w) for w in scope(request.user).filter(active=True)],"methods":dict(SupplierPayment.Method.choices),"today":timezone.localdate().isoformat(),"cash":session_data(session) if session else None,"categories":[{"id":c.pk,"name":c.name} for c in Category.objects.filter(active=True)],"units":[{"id":u.pk,"code":u.code,"name":u.name} for u in Unit.objects.filter(active=True)],"sellers":[]}
     if allowed(request,"sales.view_all"):
         from django.contrib.auth import get_user_model
         ids=in_scope(request.user).order_by().values("created_by_id").distinct()
         result["sellers"]=[{"id":u.pk,"name":name(u)} for u in get_user_model().objects.filter(pk__in=ids).order_by("username")]
+        if quote_allowed(request):
+            qids=Quote.objects.filter(warehouse__in=scope(request.user)).order_by().values("created_by_id").distinct()
+            result["quote_sellers"]=[{"id":u.pk,"name":name(u)} for u in get_user_model().objects.filter(pk__in=qids).order_by("username")]
     return JsonResponse(result)
 
 def unit_price(p,pack=None):
@@ -69,7 +75,7 @@ def unit_price(p,pack=None):
 
 @require_GET
 def products(request):
-    if not create_allowed(request):return forbidden()
+    if not (create_allowed(request) or quote_allowed(request)):return forbidden()
     try:
         warehouse=scope(request.user).filter(pk=as_id(request.GET.get("warehouse"),"Dépôt"),active=True).first()
     except ValidationError as exc:return fail_response(exc)
@@ -81,15 +87,15 @@ def products(request):
     if cat.isdigit() and len(cat)<16:q=q.filter(category_id=int(cat))
     rows,meta=paginate(q,request);rows=list(rows)
     balances=dict(StockBalance.objects.filter(warehouse=warehouse,product_id__in=[p.pk for p in rows]).values_list("product_id","quantity"))
-    items=[]
-    for p in rows:
-        packs=[{"id":v.pk,"name":v.name,"factor":dt(v.factor),"price":dt(unit_price(p,v)),"barcode":barcode_of(v)} for v in p.packagings.all() if v.active]
-        items.append({"id":p.pk,"name":p.name,"reference":p.reference,"unit":p.unit.code,"allows_decimal":p.unit.allows_decimal,"price":dt(unit_price(p)),"barcode":barcode_of(p),"category":p.category.name,"stock":dt(balances.get(p.pk,Decimal(0))),"packagings":packs})
-    return JsonResponse({"items":items,**meta})
+    return JsonResponse({"items":[editor_product(p,balances.get(p.pk,Decimal(0))) for p in rows],**meta})
+
+def editor_product(p,stock):
+    packs=[{"id":v.pk,"name":v.name,"factor":dt(v.factor),"price":dt(unit_price(p,v)),"barcode":barcode_of(v)} for v in p.packagings.all() if v.active]
+    return {"id":p.pk,"name":p.name,"reference":p.reference,"unit":p.unit.code,"allows_decimal":p.unit.allows_decimal,"price":dt(unit_price(p)),"barcode":barcode_of(p),"category":p.category.name,"stock":dt(stock),"active":p.active,"packagings":packs}
 
 @require_GET
 def customer_options(request):
-    if not (create_allowed(request) or customer_allowed(request)):return forbidden()
+    if not (create_allowed(request) or customer_allowed(request) or quote_allowed(request)):return forbidden()
     search=request.GET.get("q","").strip()[:150]
     q=Customer.objects.filter(active=True)
     if search:q=q.filter(Q(name__icontains=search)|Q(phone__icontains=search)|Q(reference__icontains=search))
@@ -151,7 +157,7 @@ def filter_paid(q,status):
     if status=="unpaid":return q.filter(paid=0,total__gt=0)
     return q
 
-def validated_lines(request,rows,ps):
+def validated_lines(request,rows,ps,for_quote=False,previous_prices=frozenset()):
     result=[];subtotal=Decimal(0);quantities={}
     for row in rows:
         p=ps[as_id(row.get("product_id"),"Produit")]
@@ -165,7 +171,7 @@ def validated_lines(request,rows,ps):
         expected=unit_price(p,pack)
         price=amount(row.get("unit_price"),"Prix unitaire",required=True)
         if expected is None or expected!=price:
-            if not (allowed(request,"prices.sale.edit") or (expected is not None and price<expected and allowed(request,"sales.discount"))):
+            if not (allowed(request,"prices.sale.edit") or (expected is not None and price<expected and allowed(request,"sales.discount")) or (for_quote and (p.pk,pack.pk if pack else None,price,factor) in previous_prices)):
                 fail(f"Prix de vente non autorisé ou absent : {p.name}. Actualisez le catalogue.")
         total=(quantity*price).quantize(Decimal("1"),rounding=ROUND_HALF_UP);subtotal+=total
         if subtotal>=LIMIT:fail("Montant maximal dépassé.")
@@ -178,7 +184,39 @@ def validated_lines(request,rows,ps):
             invoice_unit,invoice_qty,invoice_price=display_unit,display_qty,computed
         else:invoice_unit,invoice_qty,invoice_price=label,quantity,price
         result.append(dict(product=p,designation=p.name,product_reference=p.reference,quantity=quantity,unit_label=label,factor=factor,base_quantity=base,base_unit=p.unit.code,unit_price=price,line_total=total,invoice_quantity=invoice_qty,invoice_unit=invoice_unit,invoice_unit_price=invoice_price))
+        if for_quote:result[-1]["packaging"]=pack
     return result,subtotal,quantities
+
+def finalize_sale(request,key,warehouse,customer,prepared,subtotal,discount,quantities,ps,data,customer_snapshot=None):
+    """Create stock exit, cash entry and sale inside the caller's atomic transaction."""
+    total=subtotal-discount
+    mode=data.get("payment_mode","full")
+    if mode not in ("full","half","custom","credit"):fail("Type de paiement invalide.")
+    paid=total if mode=="full" else total//Decimal(2) if mode=="half" else amount(data.get("payment_amount"),"Montant versé",required=True) if mode=="custom" else Decimal(0)
+    if paid>total:fail("Montant versé supérieur au total.")
+    if paid<total and not customer:fail("Sélectionnez un client identifié pour toute vente à crédit.")
+    method=data.get("payment_method","cash")
+    if paid and method not in SupplierPayment.Method.values:fail("Mode de paiement invalide.")
+    # Lock order is warehouse -> products -> stock balances -> cash session.
+    # Every failure rolls back the whole transaction; no stock-only or cash-only sale.
+    stock_key=uuid.uuid4()
+    st=StockDocument.objects.create(request_key=stock_key,reference="TMP-"+stock_key.hex,kind=StockDocument.Kind.EXIT,warehouse=warehouse,note="Vente POS",created_by=request.user)
+    assign_document_reference(st)
+    for pid,qty in sorted(quantities.items()):
+        p=ps[pid]
+        StockDocumentLine.objects.create(document=st,product=p,entered_quantity=qty,unit_label=p.unit.code,factor=1,base_quantity=qty,base_unit=p.unit.code)
+    apply_stock(st,request.user)
+    session=require_current_session(request.user)
+    sale=Sale.objects.create(request_key=key,reference="TMP-"+key.hex,customer=customer,customer_name=customer_snapshot["name"] if customer_snapshot else customer.name if customer else "Client comptoir",customer_phone=customer_snapshot["phone"] if customer_snapshot else customer.phone if customer else "",customer_address=customer_snapshot["address"] if customer_snapshot else customer.address if customer else "",warehouse=warehouse,session=session,stock_document=st,created_by=request.user,subtotal=subtotal,discount=discount,total=total,paid=paid,note=str_field(data,"note",500,False))
+    ref(sale,"FAC")
+    st.note="Vente "+sale.reference;st.save(update_fields=["note"])
+    SaleLine.objects.bulk_create([SaleLine(sale=sale,**v) for v in prepared])
+    if paid:
+        paykey=uuid.uuid4();p=SalePayment.objects.create(sale=sale,request_key=paykey,reference="TMP-"+paykey.hex,amount=paid,method=method,created_by=request.user);ref(p,"REC")
+        post_movement(session,request.user,CashMovement.Kind.SALE_PAYMENT,CashMovement.Direction.IN,method,paid,"Vente "+sale.reference,sale_payment=p)
+    log(request,"stock.validated",{"document_id":st.pk,"reference":st.reference,"sale_id":sale.pk})
+    log(request,"sale.created",{"sale_id":sale.pk,"reference":sale.reference,"total":dt(total),"paid":dt(paid)})
+    return sale
 
 @require_http_methods(["GET","POST"])
 def documents(request):
@@ -223,33 +261,7 @@ def documents(request):
             discount=amount(data.get("discount","0"),"Remise",required=True)
             if discount and not allowed(request,"sales.discount"):fail("Permission de remise requise.")
             if discount>subtotal:fail("Remise supérieure au sous-total.")
-            total=subtotal-discount
-            mode=data.get("payment_mode","full")
-            if mode not in ("full","half","custom","credit"):fail("Type de paiement invalide.")
-            paid=total if mode=="full" else total//Decimal(2) if mode=="half" else amount(data.get("payment_amount"),"Montant versé",required=True) if mode=="custom" else Decimal(0)
-            if paid>total:fail("Montant versé supérieur au total.")
-            if paid<total and not customer:fail("Sélectionnez un client identifié pour toute vente à crédit.")
-            method=data.get("payment_method","cash")
-            if paid and method not in SupplierPayment.Method.values:fail("Mode de paiement invalide.")
-            # Lock order is warehouse -> products -> stock balances -> cash session.
-            # Every failure rolls back the whole transaction; no stock-only or cash-only sale.
-            stock_key=uuid.uuid4()
-            st=StockDocument.objects.create(request_key=stock_key,reference="TMP-"+stock_key.hex,kind=StockDocument.Kind.EXIT,warehouse=warehouse,note="Vente POS",created_by=request.user)
-            assign_document_reference(st)
-            for pid,qty in sorted(quantities.items()):
-                p=ps[pid]
-                StockDocumentLine.objects.create(document=st,product=p,entered_quantity=qty,unit_label=p.unit.code,factor=1,base_quantity=qty,base_unit=p.unit.code)
-            apply_stock(st,request.user)
-            session=require_current_session(request.user)
-            sale=Sale.objects.create(request_key=key,reference="TMP-"+key.hex,customer=customer,customer_name=customer.name if customer else "Client comptoir",customer_phone=customer.phone if customer else "",customer_address=customer.address if customer else "",warehouse=warehouse,session=session,stock_document=st,created_by=request.user,subtotal=subtotal,discount=discount,total=total,paid=paid,note=str_field(data,"note",500,False))
-            ref(sale,"FAC")
-            st.note="Vente "+sale.reference;st.save(update_fields=["note"])
-            SaleLine.objects.bulk_create([SaleLine(sale=sale,**v) for v in prepared])
-            if paid:
-                paykey=uuid.uuid4();p=SalePayment.objects.create(sale=sale,request_key=paykey,reference="TMP-"+paykey.hex,amount=paid,method=method,created_by=request.user);ref(p,"REC")
-                post_movement(session,request.user,CashMovement.Kind.SALE_PAYMENT,CashMovement.Direction.IN,method,paid,"Vente "+sale.reference,sale_payment=p)
-            log(request,"stock.validated",{"document_id":st.pk,"reference":st.reference,"sale_id":sale.pk})
-            log(request,"sale.created",{"sale_id":sale.pk,"reference":sale.reference,"total":dt(total),"paid":dt(paid)})
+            sale=finalize_sale(request,key,warehouse,customer,prepared,subtotal,discount,quantities,ps,data)
         return JsonResponse({"sale":sale_data(sale,True)},status=201)
     except ValidationError as exc:return fail_response(exc)
     except IntegrityError:

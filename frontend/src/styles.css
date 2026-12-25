@@ -184,3 +184,11 @@
 
 .pos-theme{flex-shrink:0}
 @media(max-width:650px){.pos-focus-actions{flex-wrap:wrap;justify-content:flex-start}.pos-theme .theme-switch button{width:29px;height:29px}}
+
+/* P08 — Proformas use the same full-screen sales workspace. */
+.quote-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.quote-info{display:flex;align-items:flex-start;gap:9px;padding:12px;border:1px solid var(--border);background:var(--soft);border-radius:9px;color:var(--muted);font-size:.79rem;line-height:1.5}
+.quote-info svg{flex-shrink:0;color:var(--accent)}
+.document-quote-note{font-size:11px;line-height:1.5;color:#52635b;padding:10px;border:1px solid #dce5e0;border-radius:5px;margin-top:12px;break-inside:avoid}
+@media(max-width:1050px){.quote-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.quote-stats{gap:8px}.quote-stats .employee-stat{padding:10px;gap:8px}.quote-stats .employee-stat strong{font-size:1.1rem;overflow-wrap:anywhere}.quote-stats .feature-icon{width:32px;height:32px}}
