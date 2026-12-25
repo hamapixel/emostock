@@ -184,3 +184,94 @@ class StockAlertEpisode(models.Model):
     class Meta:
         ordering = ["-opened_at","-id"]
         constraints = [models.UniqueConstraint(fields=["balance"],condition=models.Q(resolved_at__isnull=True),name="stock_alert_active_unique")]
+
+class Supplier(models.Model):
+    name = models.CharField(max_length=150)
+    phone = models.CharField(max_length=30, blank=True)
+    address = models.CharField(max_length=240, blank=True)
+    email = models.EmailField(max_length=254, blank=True)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        ordering = ["name","id"]
+        constraints = [models.UniqueConstraint(models.functions.Lower("name"), name="supplier_name_ci")]
+
+class PurchaseDocument(models.Model):
+    class Kind(models.TextChoices):
+        ORDER = "order", "Bon de commande"
+        RECEIPT = "receipt", "Achat / réception"
+    class Status(models.TextChoices):
+        ORDERED = "ordered", "Commandé"
+        PARTIAL = "partial", "Réception partielle"
+        RECEIVED = "received", "Réception complète"
+        CANCELLED = "cancelled", "Annulé / clôturé"
+        PENDING = "pending", "À valider"
+        VALIDATED = "validated", "Validé"
+        REJECTED = "rejected", "Rejeté"
+    request_key = models.UUIDField(unique=True)
+    reference = models.CharField(max_length=40, unique=True)
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    status = models.CharField(max_length=12, choices=Status.choices)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="documents")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT)
+    order = models.ForeignKey("self", on_delete=models.PROTECT, null=True, blank=True, related_name="receipts")
+    stock_document = models.OneToOneField(StockDocument, on_delete=models.PROTECT, null=True, blank=True, related_name="purchase")
+    supplier_reference = models.CharField(max_length=80, blank=True)
+    note = models.CharField(max_length=500, blank=True)
+    rejection_reason = models.CharField(max_length=500, blank=True)
+    total = models.DecimalField(max_digits=14, decimal_places=0, default=0)
+    paid = models.DecimalField(max_digits=14, decimal_places=0, default=0)
+    initial_payment_mode = models.CharField(max_length=10, choices=[("credit","Crédit"),("full","Tout"),("half","Moitié"),("custom","Autre")], default="credit")
+    initial_payment_amount = models.DecimalField(max_digits=14, decimal_places=0, default=0)
+    initial_payment_method = models.CharField(max_length=12, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="purchase_created")
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="purchase_reviewed")
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True)
+    class Meta:
+        ordering = ["-created_at","-id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(total__gte=0,paid__gte=0,paid__lte=models.F("total")),name="purchase_amount_valid"),
+            models.CheckConstraint(condition=models.Q(initial_payment_amount__gte=0,initial_payment_amount__lte=models.F("total")),name="purchase_initial_amount_valid"),
+            models.CheckConstraint(condition=models.Q(kind="receipt")|models.Q(initial_payment_amount=0,initial_payment_mode="credit"),name="purchase_order_initial_payment_zero"),
+            models.CheckConstraint(condition=models.Q(kind="order",order__isnull=True,status__in=["ordered","partial","received","cancelled"],paid=0,stock_document__isnull=True)|models.Q(kind="receipt",status__in=["pending","validated","rejected"]),name="purchase_document_kind_valid"),
+            models.CheckConstraint(condition=models.Q(status="validated",stock_document__isnull=False)|(~models.Q(status="validated")&models.Q(stock_document__isnull=True,paid=0)),name="purchase_stock_link_valid"),
+        ]
+
+class PurchaseLine(models.Model):
+    document = models.ForeignKey(PurchaseDocument, on_delete=models.PROTECT, related_name="lines")
+    order_line = models.ForeignKey("self", on_delete=models.PROTECT, null=True, blank=True, related_name="received_lines")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    designation = models.CharField(max_length=180)
+    product_reference = models.CharField(max_length=80)
+    quantity = models.DecimalField(max_digits=18, decimal_places=6)
+    unit_label = models.CharField(max_length=60)
+    factor = models.DecimalField(max_digits=18, decimal_places=6)
+    base_quantity = models.DecimalField(max_digits=18, decimal_places=6)
+    base_unit = models.CharField(max_length=15)
+    unit_price = models.DecimalField(max_digits=14, decimal_places=0)
+    line_total = models.DecimalField(max_digits=14, decimal_places=0)
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["document","product"],name="purchase_line_product_unique"),
+            models.CheckConstraint(condition=models.Q(quantity__gt=0,factor__gt=0,base_quantity__gt=0,unit_price__gte=0,line_total__gte=0),name="purchase_line_amount_valid"),
+        ]
+
+class SupplierPayment(models.Model):
+    class Method(models.TextChoices):
+        CASH = "cash", "Espèces"
+        MOBILE = "mobile", "Mobile Money"
+        BANK = "bank", "Virement"
+        CHEQUE = "cheque", "Chèque"
+        OTHER = "other", "Autre"
+    document = models.ForeignKey(PurchaseDocument, on_delete=models.PROTECT, related_name="payments")
+    request_key = models.UUIDField(unique=True)
+    reference = models.CharField(max_length=40, unique=True)
+    amount = models.DecimalField(max_digits=14, decimal_places=0)
+    method = models.CharField(max_length=12, choices=Method.choices)
+    note = models.CharField(max_length=240, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        ordering = ["-created_at","-id"]
+        constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0),name="supplier_payment_positive")]

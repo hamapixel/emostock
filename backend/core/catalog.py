@@ -315,7 +315,7 @@ def product_status(request,pk):
         p=Product.objects.select_for_update().filter(pk=pk).first()
         if not p:return error("Produit introuvable.",404)
         if p.active!=active:
-            if not active and (p.stock_balances.filter(quantity__gt=0).exists() or p.stockdocumentline_set.filter(document__status="pending").exists()):
+            if not active and (p.stock_balances.filter(quantity__gt=0).exists() or p.stockdocumentline_set.filter(document__status="pending").exists() or p.purchaseline_set.filter(document__status__in=["ordered","partial","pending"]).exists()):
                 return error("Videz le stock et traitez les mouvements en attente avant d’archiver ce produit.")
             p.active=active;p.save(update_fields=["active","updated_at"])
             from .stock import refresh_product_alerts

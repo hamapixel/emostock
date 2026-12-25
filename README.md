@@ -21,7 +21,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Fonction de conversion exacte sans décomposition : 100 PCS = 1 carton, 200 = 2 cartons, 105/108 = PCS, 24 = 2 PQ, 13 = PCS. Elle sera branchée aux factures en P07/P08.
 - Le stock réel, les dépôts et les alertes sont disponibles en P04. Aucun stock fictif ni entrée de stock n’est créé par un import de catalogue. Une unité de base enregistrée reste stable ; l’archivage conserve les identités historiques.
 
-## P04 — Gestion des stocks
+## P04 — Gestion des stocks (validée)
 
 - Dépôt principal initial, dépôts supplémentaires, restrictions d'accès des employés par dépôt.
 - Entrées, sorties, transferts et inventaires multiligne (100 produits distincts maximum), en unité de base ou conditionnement. Une soumission ne change pas le stock avant validation.
@@ -31,6 +31,16 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Recherche, filtres, pagination serveur, affichage mobile par cartes, aperçu A4 avant impression des mouvements, avec identité de l’entreprise et utilisateur imprimeur ; les bons affichent désignation, quantité et unité, le journal avant/après reste sur la fiche interne.
 - Références lisibles ENT/SOR/TRF/INV-AAAA-000001, basées sur le numéro unique du mouvement ; les anciennes références techniques sont conservées pour la recherche.
 - Pas de suppression d'un mouvement validé ; dépôt ou produit avec stock positif ou mouvements en attente non archivable.
+
+## P05 — Achats et fournisseurs
+
+- Fiches fournisseurs (coordonnées, archivage, achats et dettes par fournisseur).
+- Bons de commande multiligne, sans mouvement de stock ni dette ; réceptions complètes ou partielles avec suivi des quantités reçues et à recevoir.
+- Achat direct sans commande ; chaque réception est soumise à validation, qui crée une entrée de stock unique et le montant dû au fournisseur dans la même transaction.
+- Règlements complets ou partiels rattachés à un achat validé, avec historique et protection contre les paiements en double ou le dépassement du reliquat. Dès la saisie de la réception, choix Tout / Moitié / Autre / Crédit ; le règlement initial est enregistré atomiquement à la validation, par un utilisateur autorisé. Pas d’acompte avant réception ; le journal de caisse sera intégré en P06.
+- Prix unitaires FCFA par unité/conditionnement et total de ligne arrondi au franc le plus proche ; les prix et dettes sont masqués sans le droit de voir les prix d'achat.
+- Aperçus A4 avant impression des commandes et réceptions, filtres par période, dépôt, statut et recherche, pagination et cartes mobile.
+- Permissions serveur par dépôt ; le prix d’achat du catalogue n’est pas automatiquement modifié par une réception. Chaque achat conserve son prix effectif ; le dernier prix validé et son unité sont proposés lors de la saisie. Une réception issue d’une commande peut utiliser un prix réel différent du prix commandé avec autorisation.
 
 ### Socle P01 conservé
 
@@ -51,7 +61,7 @@ Prérequis : Git, Python et Docker Desktop démarré.
 git clone https://github.com/hamapixel/emostock.git
 cd emostock
 git fetch origin
-git switch --track origin/feature/p04-stock-warehouses
+git switch --track origin/feature/p05-purchases-suppliers
 if (!(Test-Path .env)) {
     Copy-Item .env.example .env
     $secret = python -c "import secrets; print(secrets.token_urlsafe(64))"
@@ -70,11 +80,11 @@ Pour actualiser une branche déjà récupérée sans écraser vos modifications 
 ```powershell
 git status --short
 git fetch origin
-git switch feature/p04-stock-warehouses
-git pull --ff-only origin feature/p04-stock-warehouses
+git switch feature/p05-purchases-suppliers
+git pull --ff-only origin feature/p05-purchases-suppliers
 docker compose up -d --build
 git rev-parse HEAD
-git rev-parse origin/feature/p04-stock-warehouses
+git rev-parse origin/feature/p05-purchases-suppliers
 ```
 
 Les deux derniers SHA doivent être identiques si aucune modification locale n'est en attente. Les données PostgreSQL sont conservées dans le volume `pgdata`. Ne pas exécuter `docker compose down -v` sauf pour effacer volontairement la base.
@@ -99,7 +109,7 @@ docker compose exec backend python manage.py reset_owner_2fa NOM_UTILISATEUR
 
 Cette opération exige une confirmation et invalide les sessions pour réinscrire le propriétaire. Ne jamais partager la clé TOTP, les codes de secours, la base de données ou le fichier .env. La clé de chiffrement de la 2FA est dérivée de DJANGO_SECRET_KEY : la conserver avec les sauvegardes.
 
-## Vérifications de P01 à P04
+## Vérifications de P01 à P05
 
 - Django check, migrations et tests unitaires de connexion, CSRF, blocage, TOTP, codes de secours, permissions et personnalisation.
 - TypeScript et build Vite.
