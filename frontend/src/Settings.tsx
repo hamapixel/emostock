@@ -1,11 +1,12 @@
 import './styles/settings.css';
 import {InstallAppPanel} from './components/PwaStatus';
+import LoginAppearanceSettings from './components/LoginAppearanceSettings';
 import {useEffect,useState,type FormEvent} from 'react';
 import {Building2,CheckCircle2,Download,FileText,HardDrive,ImagePlus,LoaderCircle,Package,Phone,MapPin,Printer,RefreshCw,ShieldCheck,Trash2,FileBadge,ClipboardList,Smartphone} from 'lucide-react';
 import {api,type Brand,type User} from './api';
 import DocumentPreview, {DocumentTable} from './DocumentPreview';
 
-type Tab='identity'|'documents'|'backups'|'application';
+type Tab='identity'|'documents'|'backups'|'application'|'login';
 type Backup={filename:string;bytes:number;created_at:string};
 type BackupData={items:Backup[];ready:boolean;pending:boolean;last_status:string|null};
 function size(n:number){return new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(n>=1048576?n/1048576:n/1024)+(n>=1048576?' Mo':' Ko')}
@@ -32,9 +33,9 @@ export default function Settings({brand,onBrand,user}:{brand:Brand;onBrand:(b:Br
  function field(key:keyof typeof form,value:string){setForm(f=>({...f,[key]:value}));setMessage('')}
  function selectFile(f:File|null,kind:'logo'|'header'){setError('');setMessage('');if(f&&(f.size>2*1024*1024||!['image/png','image/jpeg'].includes(f.type))){setError('Choisissez une image PNG ou JPEG de 2 Mo maximum.');return}if(kind==='logo'){setLogo(f);setRemovedLogo(false)}else{setHeader(f);setRemovedHeader(false)}}
  async function save(e:FormEvent){e.preventDefault();setBusy(true);setError('');setMessage('');try{const d=new FormData();Object.entries(form).forEach(([k,v])=>d.append(k,v));if(logo)d.append('logo',logo);if(header)d.append('document_header',header);if(removedLogo)d.append('remove_logo','1');if(removedHeader)d.append('remove_document_header','1');const r=await api<{branding:Brand}>('/branding/',d);onBrand(r.branding);setLogo(null);setHeader(null);setRemovedLogo(false);setRemovedHeader(false);setMessage('Paramètres enregistrés.')}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
- return <><div className="page-heading"><div><h1>Paramètres</h1><p>Entreprise, documents, sauvegardes et application</p></div></div>
- <div className="catalog-tabs settings-tabs">{([['identity','Entreprise',Building2],['documents','Documents et impression',FileText],['backups','Sauvegardes',HardDrive],['application','Application',Smartphone]] as const).map(([k,l,Icon])=><button key={k} className={tab===k?'active':''} onClick={()=>{setTab(k);setMessage('');setError('')}}><Icon size={18}/>{l}</button>)}</div>
- {tab==='backups'?<Backups/>:tab==='application'?<InstallAppPanel/>:<form className="panel identity-form" onSubmit={save}>
+ return <><div className="page-heading"><div><h1>Paramètres</h1><p>Entreprise, documents, connexion, sauvegardes et application</p></div></div>
+ <div className="catalog-tabs settings-tabs">{([['identity','Entreprise',Building2],['documents','Documents et impression',FileText],['login','Connexion',ImagePlus],['backups','Sauvegardes',HardDrive],['application','Application',Smartphone]] as const).map(([k,l,Icon])=><button key={k} className={tab===k?'active':''} onClick={()=>{setTab(k);setMessage('');setError('')}}><Icon size={18}/>{l}</button>)}</div>
+ {tab==='backups'?<Backups/>:tab==='application'?<InstallAppPanel/>:tab==='login'?<LoginAppearanceSettings url={brand.login_background_url} onChange={url=>onBrand({...brand,login_background_url:url})}/>:<form className="panel identity-form" onSubmit={save}>
  <div className="panel-heading">{tab==='identity'?<Building2 size={21}/>:<Printer size={21}/>}<div><h2>{tab==='identity'?'Identité de l’entreprise':'Personnalisation des documents'}</h2><p>{tab==='identity'?'Nom, coordonnées et logo du logiciel.':'Paramètres communs aux factures, proformas, bons et reçus.'}</p></div></div>
  {error&&<div className="alert error">{error}</div>}{message&&<div className="alert success"><CheckCircle2 size={18}/>{message}</div>}
  {tab==='identity'?<><div className="logo-editor"><div className="brandmark">{draft.logo_url?<img src={draft.logo_url} alt="Logo"/>:<Package size={30}/>}</div><div><label className="secondary upload-label" htmlFor="logo"><ImagePlus size={17}/> Choisir un logo</label><input type="file" id="logo" className="visually-hidden" accept="image/png,image/jpeg" onChange={e=>{selectFile(e.target.files?.[0]||null,'logo');e.target.value=''}}/><small>PNG ou JPEG, 2 Mo maximum</small>{draft.logo_url&&<button type="button" className="text-button remove" onClick={()=>{setLogo(null);setRemovedLogo(true)}}><Trash2 size={15}/> Retirer</button>}</div></div>

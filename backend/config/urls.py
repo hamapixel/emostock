@@ -1,5 +1,5 @@
 from django.urls import path
-from core import views, employees, catalog, stock, purchases, cash, sales, quotes, returns, reports, backups, account, notifications
+from core import views, employees, catalog, stock, purchases, cash, sales, quotes, returns, reports, backups, account, notifications, appearance
 urlpatterns = [
     path("api/notifications/", notifications.summary),
     path("api/reports/overview/", reports.overview),
@@ -71,6 +71,8 @@ urlpatterns = [
     path("api/employees/<int:user_id>/status/", employees.employee_status),
     path("api/employees/<int:user_id>/password/", employees.employee_reset),
     path("api/branding/", views.branding_update),
+    path("api/branding/login-background/", appearance.update_background),
+    path("api/login-background/", appearance.login_background),
     path("api/document-header/", views.document_header),
     path("api/backups/", backups.overview),
     path("api/backups/request/", backups.request_backup),

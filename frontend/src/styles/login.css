@@ -1,0 +1,173 @@
+/* Login — adaptive to the available viewport height, not the physical diagonal. */
+.login-screen {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 64px 18px 22px;
+  background: radial-gradient(ellipse at 50% 0,#168b6518,transparent 58%),var(--bg);
+}
+.login-top {
+  position: absolute;
+  right: clamp(14px,3vw,44px);
+  top: 14px;
+}
+.login-card {
+  width: min(100%,420px);
+  flex-shrink: 0;
+  padding: clamp(24px,5vw,32px);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.login-brand {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 22px;
+  text-align: center;
+}
+.login-brand-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.login-brand strong {
+  font-size: 1.15rem;
+  letter-spacing: .06em;
+  overflow-wrap: anywhere;
+}
+.login-brand span {
+  font-size: .85rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.login-brand .brandmark {
+  width: 60px;
+  height: 60px;
+  border-radius: 17px;
+}
+.login-card h1 {
+  margin-bottom: 6px;
+  font-size: clamp(1.5rem,3vw,1.85rem);
+  text-align: center;
+}
+.login-card>p {
+  text-align: center;
+  margin-bottom: 21px;
+  font-size: .9rem;
+  line-height: 1.45;
+}
+.login-form {
+  display: grid;
+  gap: 13px;
+}
+.login-form .input-wrap {
+  margin-top: 5px;
+  min-height: 46px;
+}
+.login-form .input-wrap input {
+  padding: 10px 0;
+}
+.login-submit {
+  width: 100%;
+  margin-top: 3px;
+  min-height: 45px;
+}
+.secure-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: .76rem;
+  margin-top: 18px;
+  text-align: center;
+}
+.secure-note svg {
+  flex-shrink: 0;
+  color: var(--success);
+}
+.login-footer {
+  margin-top: 16px;
+  font-size: .78rem;
+  color: var(--muted);
+  text-align: center;
+}
+@media screen and (max-height: 820px), screen and (max-width: 520px) {
+  .login-screen {
+    padding: 58px 16px 16px;
+  }
+  .login-card {
+    padding: 23px 27px;
+  }
+  .login-brand {
+    flex-direction: row;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    text-align: left;
+  }
+  .login-brand .brandmark {
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+  }
+  .login-brand .brandmark svg { width: 26px; height: 26px; }
+  .login-card>p { margin-bottom: 16px; }
+  .login-form { gap: 11px; }
+  .login-form .input-wrap { min-height: 44px; }
+  .secure-note { margin-top: 14px; }
+  .login-footer { margin-top: 12px; }
+}
+/* Preserve vertical scrolling if enrolment, validation errors or zoom need more room. */
+@media screen and (max-height: 520px) {
+  .login-screen { justify-content: flex-start; }
+}
+@media screen and (max-width: 380px) {
+  .login-card { padding: 20px 17px; }
+  .login-screen { padding-inline: 12px; }
+}
+@media screen and (max-width: 760px) {
+  .login-form .input-wrap input { font-size: 16px; }
+}
+
+/* Photo is a full-bleed layer behind, never inside, the login form. */
+.login-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.login-backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+.login-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg,rgba(10,30,24,.18),rgba(10,30,24,.26));
+}
+.login-screen .login-card,.login-screen .login-footer {
+  position: relative;
+  z-index: 1;
+}
+.login-screen .login-top { z-index: 2; }
+.login-with-photo .login-card { background: var(--panel); }
+.login-with-photo .login-footer {
+  background: #10261bd9;
+  color: #fff;
+  padding: 4px 12px;
+  border-radius: 8px;
+}

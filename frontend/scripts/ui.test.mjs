@@ -62,3 +62,19 @@ test('installation panel explains browser fallback instead of promising unsuppor
  assert.match(html,/Connexion sécurisée nécessaire/);
  assert.match(html,/Les opérations commerciales exigent une connexion au serveur/);
 }));
+test('login has a compact short-viewport layout without locking page height',async()=>{
+ const css=await readFile(new URL('../src/styles/login.css',import.meta.url),'utf8');
+ assert.match(css,/max-height:\s*820px/);
+ assert.match(css,/\.login-brand\s*\{\s*flex-direction:\s*row/);
+ assert.match(css,/min-height:\s*100dvh/);
+ assert.doesNotMatch(css,/(?:^|[;{])\s*height\s*:\s*100dvh/);
+ assert.match(css,/max-height:\s*520px[\s\S]*?justify-content:\s*flex-start/);
+});
+test('login photo is optional and decorative',async()=>component('components/LoginBackground.tsx',async m=>{
+ assert.equal(renderToStaticMarkup(createElement(m.default,{url:null})),'');
+ const html=renderToStaticMarkup(createElement(m.default,{url:'/api/login-background/?v=example'}));
+ assert.match(html,/class="login-backdrop" aria-hidden="true"/);
+ assert.match(html,/src="\/api\/login-background\/\?v=example" alt=""/);
+ const css=await readFile(new URL('../src/styles/login.css',import.meta.url),'utf8');
+ assert.match(css,/\.login-backdrop img\s*\{[^}]*width:\s*100%;[^}]*height:\s*100%;[^}]*object-fit:\s*cover/);
+}));

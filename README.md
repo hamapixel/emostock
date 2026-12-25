@@ -114,14 +114,16 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - PWA installable via le navigateur avec HTTPS de confiance ou localhost : fichiers statiques versionnés, écran de secours hors connexion, état de connexion, bouton d’installation selon le navigateur et mise à jour non forcée. Pas de cache des données commerciales ni de file de transactions hors serveur : les ventes, crédits et mouvements exigent une connexion au serveur.
 - Préparation du déploiement WSGI Gunicorn + Nginx et assets Vite compilés, cookie sécurisé et contrôle des origines HTTPS. Les API commerciales ne sont pas mises en cache. Le déploiement public doit être validé sur l'infrastructure cible.
 
-## P13 — Recette finale et recouvrement (à valider)
+## P13 — Recette finale et recouvrement (développement validé)
 
 - Menu **Débiteurs** du propriétaire et des vendeurs avec le droit de consulter les clients : total à recouvrer, nombre de débiteurs et de factures, recherche, détail des factures non soldées et règlements séparés. Un vendeur voit les créances des dépôts auxquels il a accès ; l'encaissement exige les droits de règlement et une caisse ouverte.
 - Centre de notifications : alertes de stock et de caisse détaillées, compteurs et actualisation, accès direct à la caisse concernée et aux listes d'alertes. Les réponses restent limitées aux permissions du compte.
 - Affichage/masquage indépendant des mots de passe à la connexion, au changement obligatoire, dans le profil et dans les formulaires employés.
 - Accès direct à **Mon profil** en bas de la barre latérale, pour tous les comptes. Installation de la PWA depuis **Paramètres / Application** (propriétaire), **Mon profil / Application** (tous les comptes) ou le menu du compte ; les instructions du navigateur sont proposées lorsque le bouton d’installation native n’est pas disponible.
 - PWA : un échec ponctuel de la vérification serveur est retesté avant de signaler l'indisponibilité ; la connexion est revérifiée au retour sur l'application. L’écran de secours reste neutre pour le réseau local et la production. Pas de nouvelles écritures hors serveur.
-- Suivre la [recette P13](docs/RECETTE-P13.md) avant toute installation commerciale ; les tests PostgreSQL simultanés, la restauration et HTTPS réel restent à confirmer sur le poste cible.
+- Formulaire de connexion compact sur les écrans de faible hauteur, avec défilement naturel pour les étapes de sécurité et les petits écrans.
+- **Paramètres / Connexion** : le propriétaire peut choisir, remplacer ou retirer une photo de boutique en plein écran (JPEG, PNG ou WebP fixe, 5 Mo, 24 mégapixels maximum). Elle est optimisée en JPEG et ses métadonnées sont supprimées. Cette photo est visible avant authentification : ne pas importer de document confidentiel. Elle est sauvegardée dans PostgreSQL (migration 0018 additive).
+- Suivre la [recette P13](docs/RECETTE-P13.md) avant toute installation commerciale. Sur le PC de recette : 105 tests PostgreSQL (concurrence incluse), 8 tests UI et 6 tests PWA réussis ; restauration réelle validée avec contrôle des tables ventes, produits, clients et utilisateurs ; HTTPS et recette visuelle des derniers ajustements restent à confirmer.
 
 ### Socle P01 conservé
 
