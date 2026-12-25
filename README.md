@@ -69,7 +69,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Conversion en facture depuis la fiche : choix Tout/Moitié/Autre/Crédit, caisse ouverte obligatoire, vérification du stock disponible, tarifs et quantités de la proforma conservés. La conversion, la sortie et l’encaissement sont atomiques et protégés contre les doubles conversions, même sur deux requêtes différentes. La proforma reste consultable avec la référence de facture liée.
 - Les vendeurs voient leurs propres proformas dans les dépôts autorisés ; les utilisateurs disposant de la lecture globale des ventes voient aussi celles de leurs vendeurs. Les modifications s’appuient sur une version pour éviter les écrasements simultanés.
 
-## P09 — Règlements clients (à valider)
+## P09 — Règlements clients (validée)
 
 - Liste des clients avec solde restant, filtre des débiteurs, recherche et pagination. Fiche client : factures distinctes, filtre des factures avec dette/payées/partielles/impayées, historique paginé des paiements.
 - Depuis une facture ou la fiche client : règlement Tout/Moitié/Autre du reliquat, mode de paiement, observation et confirmation ; montant entier FCFA strictement positif et jamais supérieur au solde. Un règlement ne crée ni vente ni stock ni modification des autres factures.
@@ -77,6 +77,15 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Chaque mouvement est lié au paiement et catégorisé « Règlement dette client » dans la caisse du vendeur encaisseur ; distinct de la vente d'origine et de son encaissement initial. Verrouillage transactionnel de la facture et de la caisse, clé idempotente, journal d'audit.
 - Reçu REC-AAAA-000001 imprimable : client, facture, montant encaissé, mode, date, caisse, encaisseur, imprimeur, solde avant/après à la date du versement. Les paiements ultérieurs n'altèrent pas les montants historiques du reçu.
 - Migration 0013 appliquée au démarrage Docker ; elle élargit les catégories de mouvements de caisse sans effacer les données existantes.
+
+## P10 — Retours clients et avoirs (à valider)
+
+- Depuis une fiche de vente : choix des lignes en unités de base, quantités distinctes en bon état / défectueuses, retour de tout le restant en un clic, motif obligatoire, estimation serveur avant confirmation. Quantité cumulée limitée aux articles vendus.
+- Les articles en bon état sont réintégrés par un bon d’entrée validé dans le dépôt d’origine (dépôt et produit actifs requis). Les défectueux sont consignés dans l’avoir sans augmenter le stock vendable. Les prix historiques et les remises sont conservés : allocation proportionnelle et arrondis cumulatifs en FCFA, pour retrouver exactement le montant initial après retour intégral.
+- Une facture d’origine n’est jamais effacée ni réécrite : avoir AVR distinct, totaux nets et état de retour partiel/complet. Le montant de l’avoir réduit d’abord la dette de cette facture ; l’excédent est remboursé immédiatement dans la caisse ouverte de l’utilisateur encaisseur (mode choisi, contrôle des espèces), sans créer de crédit réutilisable sur d’autres factures. Aucun remboursement si la dette absorbe tout l’avoir.
+- Permission sales.return et visibilité de la vente/dépôt obligatoires. Un remboursement requiert cash.manage_own et la caisse du jour. Transactions atomiques, clé idempotente, validation du montant estimé, verrouillage et audit. Les reçus antérieurs conservent leur solde historique.
+- Onglet Retours : recherche, filtres, pagination, sommes, fiche de retour et aperçu avant impression ; historique des avoirs et statut sur la vente, montants nets sur les fiches clients et liste de ventes, catégorie « Remboursements clients » dans le journal de caisse.
+- Migration 0014 additive : conserve les factures, encaissements, proformas et stocks existants.
 
 ### Socle P01 conservé
 

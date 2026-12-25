@@ -1,11 +1,16 @@
 from django.urls import path
-from core import views, employees, catalog, stock, purchases, cash, sales, quotes
+from core import views, employees, catalog, stock, purchases, cash, sales, quotes, returns
 urlpatterns = [
     path("api/quotes/", quotes.documents),
     path("api/quotes/<int:pk>/", quotes.detail),
     path("api/quotes/<int:pk>/cancel/", quotes.cancel),
     path("api/quotes/<int:pk>/convert/", quotes.convert),
     path("api/quotes/<int:pk>/preview/", quotes.preview),
+    path("api/sales/returns/", returns.documents),
+    path("api/sales/returns/<int:pk>/", returns.detail),
+    path("api/sales/returns/<int:pk>/preview/", returns.preview),
+    path("api/sales/documents/<int:pk>/returns/", returns.documents),
+    path("api/sales/documents/<int:pk>/return-estimate/", returns.estimate),
     path("api/sales/options/", sales.options),
     path("api/sales/products/", sales.products),
     path("api/sales/customer-options/", sales.customer_options),

@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.utils import timezone
-from .models import (CashSession,CashMovement,Customer,EmployeeProfile,Product,Warehouse,Unit,Category,Packaging,CatalogBarcode,Sale,SalePayment,StockBalance,StockDocument,StockLedger)
+from .models import (CashSession,CashMovement,Customer,EmployeeProfile,Product,Warehouse,Unit,Category,Packaging,CatalogBarcode,Sale,SalePayment,SaleReturn,SaleReturnLine,StockBalance,StockDocument,StockLedger)
 from .permissions import ROLE_DEFAULTS
 
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
@@ -203,3 +203,108 @@ class SaleTests(TestCase):
         self.client.force_login(seller)
         self.assertEqual(self.client.get(f"/api/sales/payments/{p['id']}/preview/").status_code,404)
         self.assertEqual(self.client.get(f"/api/sales/customers/{self.c}/payments/").json()["total"],0)
+
+    def return_payload(self,s,rows,method="cash",key=None,expected_code=200):
+        r=self.post(f"/api/sales/documents/{s['id']}/return-estimate/",{"lines":rows})
+        self.assertEqual(r.status_code,expected_code,r.content)
+        if expected_code!=200:return None
+        e=r.json()["estimate"]
+        return {"request_key":key or str(uuid.uuid4()),"lines":rows,"note":"Retour client","refund_method":method,**{"expected_"+k:e[k] for k in ["total","refund","debt_reduction","balance_after"]}}
+    def submit_return(self,s,data,code=201):
+        r=self.post(f"/api/sales/documents/{s['id']}/returns/",data)
+        self.assertEqual(r.status_code,code,r.content)
+        return r.json()
+
+    def test_return_paid_mixed_condition_and_idempotent(self):
+        pk=self.open();s=self.sell(self.payload("10",customer_id=self.c))
+        rows=[{"line_id":s["lines"][0]["id"],"good":"3","damaged":"2"}]
+        data=self.return_payload(s,rows)
+        result=self.submit_return(s,data);r=result["return"]
+        self.assertEqual((r["total"],r["refund"],r["debt_reduction"]),("3000","3000","0"))
+        self.assertEqual((result["sale"]["total"],result["sale"]["paid"],result["sale"]["balance"]),("3000","3000","0"))
+        self.assertEqual(result["sale"]["return_state"],"partial")
+        self.assertEqual(self.stock(),993)
+        self.assertEqual(self.get_cash(pk)["categories"]["sale_refund"],"3000")
+        self.assertEqual(self.get_cash(pk)["expected"],"103000")
+        self.assertEqual(self.submit_return(s,data,200)["return"]["id"],r["id"])
+        self.assertEqual(SaleReturn.objects.count(),1);self.assertEqual(StockLedger.objects.count(),2)
+        self.assertEqual(CashMovement.objects.count(),2)
+        self.return_payload(s,[{"line_id":s["lines"][0]["id"],"good":"6"}],expected_code=400)
+        self.assertEqual(self.client.get(f"/api/sales/returns/{r['id']}/preview/").status_code,200)
+        self.assertEqual(self.client.get("/api/sales/returns/?q="+r["reference"]).json()["total"],1)
+        self.assertEqual(Sale.objects.get(pk=s["id"]).total,6000)
+
+    def test_return_credit_then_later_payment_and_receipt(self):
+        pk=self.open();s=self.sell(self.payload("10",customer_id=self.c,payment_mode="half"))
+        other=self.sell(self.payload("2",customer_id=self.c,payment_mode="credit"))
+        lid=s["lines"][0]["id"]
+        r=self.submit_return(s,self.return_payload(s,[{"line_id":lid,"good":"2"}]))
+        self.assertEqual((r["return"]["debt_reduction"],r["return"]["refund"],r["sale"]["balance"]),("1200","0","1800"))
+        p=self.debt_payment(s,"1000")["payment"]
+        final=self.submit_return(s,self.return_payload(s,[{"line_id":lid,"damaged":"8"}]))
+        self.assertEqual((final["return"]["debt_reduction"],final["return"]["refund"],final["sale"]["return_state"]),("800","4000","full"))
+        self.assertEqual((final["sale"]["total"],final["sale"]["paid"],final["sale"]["balance"]),("0","0","0"))
+        self.assertEqual(self.stock(),990)
+        self.assertEqual(Sale.objects.get(pk=other["id"]).balance,1200)
+        receipt=self.client.get(f"/api/sales/payments/{p['id']}/preview/").json()["payment"]
+        self.assertEqual((receipt["balance_before"],receipt["balance_after"]),("1800","800"))
+        d=self.client.get(f"/api/sales/customers/{self.c}/").json()
+        self.assertEqual(d["stats"],{"total":"1200","paid":"0","balance":"1200"})
+        self.assertEqual(self.client.get("/api/sales/documents/?payment_status=due").json()["total"],1)
+        self.assertEqual(self.client.get("/api/sales/documents/?return_state=full").json()["total"],1)
+        self.assertEqual(self.get_cash(pk)["expected"],"100000")
+
+    def test_return_rounding_preserves_discount_and_packaging(self):
+        self.open()
+        s=self.sell(self.payload(lines=[{"product_id":self.p.pk,"packaging_id":self.carton.pk,"quantity":"1","unit_price":"55000"},{"product_id":self.p.pk,"quantity":"3","unit_price":"600"}],discount="333",customer_id=self.c,payment_mode="credit"))
+        first,second=s["lines"];total=Decimal(s["total"])
+        refunds=[]
+        for row in [{"line_id":first["id"],"good":"33"},{"line_id":second["id"],"good":"1"},{"line_id":first["id"],"good":"67"},{"line_id":second["id"],"damaged":"2"}]:
+            res=self.submit_return(s,self.return_payload(s,[row]));refunds.append(Decimal(res["return"]["total"]))
+        self.assertEqual(sum(refunds),total)
+        self.assertEqual(res["sale"]["return_state"],"full")
+        self.assertEqual(self.stock(),998)
+        self.assertEqual(CashMovement.objects.count(),0)
+        self.assertEqual(res["sale"]["balance"],"0")
+        self.assertEqual(SaleReturnLine.objects.count(),4)
+
+    def test_return_insufficient_cash_rolls_back_and_stale_estimate(self):
+        pk=self.open();s=self.sell(self.payload("2",customer_id=self.c,payment_method="mobile"))
+        self.post(f"/api/cash/sessions/{pk}/movement/",{"request_key":str(uuid.uuid4()),"kind":"withdrawal","amount":"100000","note":"Test"})
+        rows=[{"line_id":s["lines"][0]["id"],"good":"2"}]
+        data=self.return_payload(s,rows)
+        self.submit_return(s,data,400)
+        self.assertEqual(self.stock(),998);self.assertEqual(SaleReturn.objects.count(),0)
+        self.assertEqual(StockLedger.objects.count(),1);self.assertEqual(Sale.objects.get().returned_amount,0)
+        data=self.return_payload(s,rows,method="mobile")
+        data["expected_total"]="100"
+        self.submit_return(s,data,400)
+        data=self.return_payload(s,rows,method="mobile")
+        self.submit_return(s,data)
+        self.assertEqual(self.stock(),1000)
+        self.assertEqual(self.get_cash(pk)["expected"],"0")
+
+    def test_return_permissions_and_scope(self):
+        self.open();s=self.sell(self.payload("2",customer_id=self.c,payment_mode="credit"))
+        rows=[{"line_id":s["lines"][0]["id"],"good":"1"}]
+        data=self.return_payload(s,rows)
+        seller=get_user_model().objects.create_user("returner",password="Password-123!")
+        profile=EmployeeProfile.objects.create(user=seller,role="seller",permissions=ROLE_DEFAULTS["seller"],all_warehouses=False,must_change_password=False);profile.warehouses.add(self.w)
+        self.client.force_login(seller)
+        self.submit_return(s,data,403)
+        profile.permissions=[*ROLE_DEFAULTS["seller"],"sales.return"];profile.save()
+        self.submit_return(s,data,404)
+        self.client.force_login(self.owner)
+        self.submit_return(s,data)
+        self.client.force_login(seller)
+        self.assertEqual(self.client.get("/api/sales/returns/").json()["total"],0)
+
+    def test_return_bad_quantity_and_credit_without_open_cash(self):
+        pk=self.open();s=self.sell(self.payload("2",customer_id=self.c,payment_mode="credit"))
+        lid=s["lines"][0]["id"]
+        for rows in [[{"line_id":lid,"good":"0"}],[{"line_id":lid,"good":"0.5"}],[{"line_id":lid,"good":"2","damaged":"1"}],[{"line_id":lid,"good":"1"},{"line_id":lid,"damaged":"1"}]]:
+            self.return_payload(s,rows,expected_code=400)
+        self.post(f"/api/cash/sessions/{pk}/close/",{"counted_amount":"100000","note":""})
+        r=self.submit_return(s,self.return_payload(s,[{"line_id":lid,"damaged":"2"}]))
+        self.assertIsNone(r["return"]["cash_reference"]);self.assertIsNone(r["return"]["stock_reference"])
+        self.assertEqual(self.stock(),998);self.assertEqual(r["sale"]["balance"],"0")
