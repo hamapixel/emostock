@@ -59,7 +59,7 @@ def session_data(s,detail=False):
     return info
 
 def movement_data(m):
-    return {"id":m.pk,"reference":m.reference,"kind":m.kind,"kind_label":m.get_kind_display(),"direction":m.direction,"method":m.method,"method_label":m.get_method_display(),"amount":dt(m.amount),"note":m.note,"created_by":name(m.created_by),"created_at":m.created_at.isoformat(),"supplier_payment":m.supplier_payment.reference if m.supplier_payment else None,"purchase_reference":m.supplier_payment.document.reference if m.supplier_payment else None}
+    return {"id":m.pk,"reference":m.reference,"kind":m.kind,"kind_label":m.get_kind_display(),"direction":m.direction,"method":m.method,"method_label":m.get_method_display(),"amount":dt(m.amount),"note":m.note,"created_by":name(m.created_by),"created_at":m.created_at.isoformat(),"supplier_payment":m.supplier_payment.reference if m.supplier_payment else None,"purchase_reference":m.supplier_payment.document.reference if m.supplier_payment else None,"sale_reference":m.sale_payment.sale.reference if m.sale_payment else None}
 
 def require_current_session(user):
     """Must be called inside an atomic transaction before posting a movement."""
@@ -69,7 +69,7 @@ def require_current_session(user):
     if session.business_date!=timezone.localdate():fail("Clôturez votre ancienne caisse puis ouvrez celle d’aujourd’hui.")
     return session
 
-def post_movement(session,actor,kind,direction,method,value,note,request_key=None,payment=None):
+def post_movement(session,actor,kind,direction,method,value,note,request_key=None,payment=None,sale_payment=None):
     """Caller owns the session row lock. Ledger is append-only."""
     if session.status!=S.OPEN or session.business_date!=timezone.localdate():fail("Caisse fermée ou ancienne.")
     if method not in SupplierPayment.Method.values:fail("Mode de règlement invalide.")
@@ -80,7 +80,7 @@ def post_movement(session,actor,kind,direction,method,value,note,request_key=Non
         if after<0:fail(f"Solde espèces insuffisant : {dt(expected)} F disponibles dans votre caisse.")
         if after>=LIMIT:fail("Solde de caisse maximal dépassé.")
     key=request_key or uuid.uuid4()
-    m=CashMovement.objects.create(session=session,request_key=key,reference="TMP-"+key.hex,kind=kind,direction=direction,method=method,amount=value,note=note,created_by=actor,supplier_payment=payment)
+    m=CashMovement.objects.create(session=session,request_key=key,reference="TMP-"+key.hex,kind=kind,direction=direction,method=method,amount=value,note=note,created_by=actor,supplier_payment=payment,sale_payment=sale_payment)
     set_reference("MCA",m)
     AuditEvent.objects.create(actor=actor,action="cash.movement",details={"session_id":session.pk,"reference":m.reference,"kind":kind,"amount":dt(value)})
     return m
@@ -157,7 +157,7 @@ def detail(request,pk):
     if not can_read(request):return forbidden()
     s=session_query(request.user).filter(pk=pk).first()
     if not s:return error("Caisse introuvable.",404)
-    q=s.movements.select_related("created_by","supplier_payment__document")
+    q=s.movements.select_related("created_by","supplier_payment__document","sale_payment__sale")
     kind=request.GET.get("kind")
     if kind in K.values:q=q.filter(kind=kind)
     method=request.GET.get("method")
@@ -236,5 +236,5 @@ def preview(request,pk):
     if not can_read(request) or not allowed(request,"documents.print"):return forbidden()
     s=session_query(request.user).filter(pk=pk).first()
     if not s:return error("Caisse introuvable.",404)
-    data={"session":session_data(s,True),"items":[movement_data(m) for m in s.movements.select_related("created_by","supplier_payment__document").order_by("created_at","id")],"branding":brand_data(brand(),private=True)}
+    data={"session":session_data(s,True),"items":[movement_data(m) for m in s.movements.select_related("created_by","supplier_payment__document","sale_payment__sale").order_by("created_at","id")],"branding":brand_data(brand(),private=True)}
     response=JsonResponse(data);response["Cache-Control"]="no-store";return response

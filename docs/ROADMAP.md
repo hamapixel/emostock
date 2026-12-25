@@ -13,10 +13,10 @@
 | P03 (validée) | Produits, catégories, unités, conditionnements, ajout multiligne, import vérifié |
 | P04 (validée) | Dépôts, entrées/sorties, transferts, inventaires, alertes |
 | P05 (validée) | Fournisseurs, commandes, réceptions, achats, dettes |
-| P06 | Caisse par vendeur, ouverture, clôture, dépenses |
-| P07 | POS réel, panier, création rapide client/produit, ventes, factures |
-| P08 | Devis/proformas, transformation unique en vente |
-| P09 | Fiche client, dettes par facture, règlements, reçus |
+| P06 (validée) | Caisse par vendeur, ouverture, clôture, dépenses |
+| P07 (à valider) | POS plein écran, saisie multiligne et raccourcis, création rapide client/produit, ventes, factures |
+| P08 | Devis/proformas plein écran, saisie multiligne et raccourcis, transformation unique en vente |
+| P09 | Règlements ultérieurs, détail des dettes par facture, reçus |
 | P10 | Retours complets/partiels, état, remboursements, avoirs |
 | P11 | Surveillance vendeur, rapports PDF/Excel, notifications |
 | P12 | Personnalisation documentaire complète, PWA, sauvegardes, tests, production |
