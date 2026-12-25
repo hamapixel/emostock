@@ -222,3 +222,20 @@ body:has(>.document-preview-overlay)>#root{display:none!important}
  .document-invoice-table th,.document-invoice-table td{padding:9px 6px}
  .document-invoice-table thead{display:table-header-group}.document-invoice-table tr{break-inside:avoid;page-break-inside:avoid}
 }
+
+/* P09 — invoice-specific debt payments */
+.debt-invoice-overview{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px solid var(--border);background:var(--soft);border-radius:10px}
+.debt-invoice-overview>div{display:grid;min-width:0;gap:4px;overflow-wrap:anywhere}
+.debt-invoice-overview small{color:var(--muted)}
+.debt-amount-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.debt-amount-grid>div{padding:11px 10px;display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
+.debt-amount-grid>div+div{border-left:1px solid var(--border)}
+.debt-amount-grid small{color:var(--muted);font-size:.75rem}
+.debt-amount-grid strong{font-size:.95rem;font-variant-numeric:tabular-nums}
+.debt-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.debt-invoice-overview~label .pos-payment-modes{grid-template-columns:repeat(3,minmax(0,1fr))}
+.receipt-reference{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;border:1px solid #dce5e0;padding:12px;border-radius:5px;break-inside:avoid}
+.receipt-reference>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.receipt-amount{margin:18px 0;padding:17px;border:1px solid #dce5e0;background:#eaf3ef;border-radius:5px;display:grid;gap:6px;break-inside:avoid}
+.receipt-amount strong{font-size:1.7rem;color:#0b6b54;overflow-wrap:anywhere}
+@media(max-width:450px){.debt-amount-grid>div{padding:9px 6px}.debt-amount-grid strong{font-size:.82rem}.debt-actions>button{flex:1 1 auto;justify-content:center}}

@@ -312,6 +312,7 @@ class CashMovement(models.Model):
         EXPENSE = "expense", "Dépense"
         SUPPLIER_PAYMENT = "supplier_payment", "Règlement fournisseur"
         SALE_PAYMENT = "sale_payment", "Encaissement vente"
+        DEBT_PAYMENT = "debt_payment", "Règlement dette client"
     class Direction(models.TextChoices):
         IN = "in", "Entrée"
         OUT = "out", "Sortie"
@@ -331,7 +332,7 @@ class CashMovement(models.Model):
         ordering = ["-created_at","-id"]
         constraints = [
             models.CheckConstraint(condition=models.Q(amount__gt=0),name="cash_movement_amount_positive"),
-            models.CheckConstraint(condition=models.Q(kind="deposit",direction="in",method="cash",supplier_payment__isnull=True,sale_payment__isnull=True)|models.Q(kind="withdrawal",direction="out",method="cash",supplier_payment__isnull=True,sale_payment__isnull=True)|models.Q(kind="expense",direction="out",supplier_payment__isnull=True,sale_payment__isnull=True)|models.Q(kind="supplier_payment",direction="out",supplier_payment__isnull=False,sale_payment__isnull=True)|models.Q(kind="sale_payment",direction="in",supplier_payment__isnull=True,sale_payment__isnull=False),name="cash_movement_kind_valid"),
+            models.CheckConstraint(condition=models.Q(kind="deposit",direction="in",method="cash",supplier_payment__isnull=True,sale_payment__isnull=True)|models.Q(kind="withdrawal",direction="out",method="cash",supplier_payment__isnull=True,sale_payment__isnull=True)|models.Q(kind="expense",direction="out",supplier_payment__isnull=True,sale_payment__isnull=True)|models.Q(kind="supplier_payment",direction="out",supplier_payment__isnull=False,sale_payment__isnull=True)|models.Q(kind__in=["sale_payment","debt_payment"],direction="in",supplier_payment__isnull=True,sale_payment__isnull=False),name="cash_movement_kind_valid"),
         ]
 
 class Customer(models.Model):

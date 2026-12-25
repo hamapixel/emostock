@@ -48,7 +48,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Journal immuable des apports, retraits, dépenses et règlements fournisseurs ; écritures atomiques et idempotentes. Les sorties espèces ne peuvent pas dépasser le solde disponible.
 - Les règlements fournisseurs réalisés à partir de P06 exigent une caisse du jour ouverte ; les anciens règlements P05 restent en historique hors caisse, sans solde inventé ni reprise rétroactive. Les modes non espèces sont suivis séparément du comptage physique.
 - Propriétaire et utilisateurs autorisés : historique par vendeur et date (aujourd’hui, hier, avant-hier, période), clôture exceptionnelle motivée d’une autre caisse, vérification des écarts et notifications de caisse non clôturée.
-- Aperçu A4 du journal, auteur/imprimeur, filtres, pagination, cartes mobiles. Les ventes sont rattachées à la caisse en P07 ; les règlements de dettes ultérieurs arrivent en P09.
+- Aperçu A4 du journal, auteur/imprimeur, filtres, pagination, cartes mobiles. Les ventes sont rattachées à la caisse en P07 ; les règlements de dettes ultérieurs sont distingués en P09.
 
 ## P07 — Point de vente et factures (validée)
 
@@ -59,15 +59,24 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Caisse journalière requise, y compris pour une vente à crédit. Tout / Moitié / Autre / Crédit ; espèces, Mobile Money, virement, chèque ou autre. La monnaie rendue est calculée à l’écran mais seul le montant net encaissé alimente la caisse.
 - Facture, sortie de stock et règlement initial forment une seule transaction ; contrôle du stock réel, droits par vendeur et dépôt, clé idempotente. Pas de crédit anonyme ni de paiement supérieur au total.
 - Historique de ventes avec filtres de date, vendeur, dépôt, statut ; fiche de vente, détail de ses articles et règlements, aperçu A4 imprimable avec identité et imprimeur.
-- Fiches clients et factures payées, partielles, impayées ; reliquat indépendant par facture. Les encaissements ultérieurs sont prévus en P09, retours P10, bénéfices et rapports P11.
+- Fiches clients et factures payées, partielles, impayées ; reliquat indépendant par facture. Encaissements ultérieurs en P09, retours P10, bénéfices et rapports P11.
 
-## P08 — Proformas (à valider)
+## P08 — Proformas (validée)
 
 - Écran Proformas avec recherche, pagination, filtres vendeur/dépôt/statut/période et fiches détaillées. Création et modification plein écran à partir du même éditeur rapide que le POS (F2/F3/F4/F6/F8/F9). Références techniques masquées dans le panier et la recherche, quantité affichée sous la désignation (« Qté dispo : 1 500 PCS »). Un client identifié est obligatoire ; les proformas n’expirent pas.
 - Références PRO-AAAA-000001, lignes et tarifs figés, remises autorisées, conversion exacte des conditionnements, aperçu A4 avec identité du vendeur, client et utilisateur imprimeur ; indication explicite qu’il ne s’agit pas d’une facture de vente.
 - Aucune réservation de stock, dette ou caisse à la création ; produits en rupture autorisés dans une proposition. Modification et annulation possibles avant conversion, sans limite de temps. Les dates de validité héritées de la première version ne bloquent plus aucune proforma.
 - Conversion en facture depuis la fiche : choix Tout/Moitié/Autre/Crédit, caisse ouverte obligatoire, vérification du stock disponible, tarifs et quantités de la proforma conservés. La conversion, la sortie et l’encaissement sont atomiques et protégés contre les doubles conversions, même sur deux requêtes différentes. La proforma reste consultable avec la référence de facture liée.
 - Les vendeurs voient leurs propres proformas dans les dépôts autorisés ; les utilisateurs disposant de la lecture globale des ventes voient aussi celles de leurs vendeurs. Les modifications s’appuient sur une version pour éviter les écrasements simultanés.
+
+## P09 — Règlements clients (à valider)
+
+- Liste des clients avec solde restant, filtre des débiteurs, recherche et pagination. Fiche client : factures distinctes, filtre des factures avec dette/payées/partielles/impayées, historique paginé des paiements.
+- Depuis une facture ou la fiche client : règlement Tout/Moitié/Autre du reliquat, mode de paiement, observation et confirmation ; montant entier FCFA strictement positif et jamais supérieur au solde. Un règlement ne crée ni vente ni stock ni modification des autres factures.
+- L'utilisateur qui encaisse doit disposer des droits clients.view, clients.pay, cash.manage_own et du dépôt de la facture ; caisse d'aujourd'hui ouverte. Il peut encaisser la dette d'un autre vendeur sans acquérir un droit de lecture sur les articles de cette vente.
+- Chaque mouvement est lié au paiement et catégorisé « Règlement dette client » dans la caisse du vendeur encaisseur ; distinct de la vente d'origine et de son encaissement initial. Verrouillage transactionnel de la facture et de la caisse, clé idempotente, journal d'audit.
+- Reçu REC-AAAA-000001 imprimable : client, facture, montant encaissé, mode, date, caisse, encaisseur, imprimeur, solde avant/après à la date du versement. Les paiements ultérieurs n'altèrent pas les montants historiques du reçu.
+- Migration 0013 appliquée au démarrage Docker ; elle élargit les catégories de mouvements de caisse sans effacer les données existantes.
 
 ### Socle P01 conservé
 
