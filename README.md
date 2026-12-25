@@ -78,7 +78,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Reçu REC-AAAA-000001 imprimable : client, facture, montant encaissé, mode, date, caisse, encaisseur, imprimeur, solde avant/après à la date du versement. Les paiements ultérieurs n'altèrent pas les montants historiques du reçu.
 - Migration 0013 appliquée au démarrage Docker ; elle élargit les catégories de mouvements de caisse sans effacer les données existantes.
 
-## P10 — Retours clients et avoirs (à valider)
+## P10 — Retours clients et avoirs (validée)
 
 - Depuis une fiche de vente : choix des lignes en unités de base, quantités distinctes en bon état / défectueuses, retour de tout le restant en un clic, motif obligatoire, estimation serveur avant confirmation. Quantité cumulée limitée aux articles vendus.
 - Les articles en bon état sont réintégrés par un bon d’entrée validé dans le dépôt d’origine (dépôt et produit actifs requis). Les défectueux sont consignés dans l’avoir sans augmenter le stock vendable. Les prix historiques et les remises sont conservés : allocation proportionnelle et arrondis cumulatifs en FCFA, pour retrouver exactement le montant initial après retour intégral.
@@ -86,6 +86,16 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Permission sales.return et visibilité de la vente/dépôt obligatoires. Un remboursement requiert cash.manage_own et la caisse du jour. Transactions atomiques, clé idempotente, validation du montant estimé, verrouillage et audit. Les reçus antérieurs conservent leur solde historique.
 - Onglet Retours : recherche, filtres, pagination, sommes, fiche de retour et aperçu avant impression ; historique des avoirs et statut sur la vente, montants nets sur les fiches clients et liste de ventes, catégorie « Remboursements clients » dans le journal de caisse.
 - Migration 0014 additive : conserve les factures, encaissements, proformas et stocks existants.
+
+## P11 — Tableau de bord et rapports (à valider)
+
+- Accueil commercial sur la journée de Bamako, filtres aujourd’hui/hier/avant-hier/7 jours/mois/période (366 jours maximum), vendeur et dépôt. Actualisation automatique toutes les 60 secondes et manuelle.
+- Chiffre d’affaires facturé/net des avoirs distinct des encaissements réels (ventes, règlements ultérieurs, remboursements). Crédit initial, dette actuelle totale et solde des factures de la période, états payées/partielles/impayées, proformas et alertes de stock/caisse.
+- Valeur actuelle des marchandises : quantité disponible × dernier coût d'achat validé en unité de base (sinon prix d'achat du catalogue), et quantité × prix de vente de base. Valeurs indicatives, prix manquants signalés ; ce n’est pas une valorisation FIFO ou au coût moyen pondéré.
+- Marge brute indicative : coûts figés lors de la vente à partir de P11, coûts récupérés lors des retours en bon état, avoirs déduits. Pas de reconstitution fictive des coûts historiques ; marge indisponible pour les périodes comportant des lignes sans coût connu. Ne représente pas le bénéfice net après dépenses.
+- Activité de chaque vendeur, ventes et proformas attribuées au créateur, encaissements au caissier ; liens vers les opérations. Rapports des marchandises vendues, ventes, proformas, règlements, avoirs et mouvements de caisse, recherche et pagination, export Excel, aperçu imprimable (PDF via le dialogue d’impression du navigateur).
+- Vérifications des droits et dépôts côté serveur, prix d'achat et marge protégés. Les états de paiement et la dette actuelle peuvent évoluer après la date de vente ; la caisse est calculée par date réelle du mouvement.
+- Migration 0015 additive, sans effacer ni recalculer les anciennes ventes. Vérifier les chiffres du jour, d’hier et par vendeur, les dettes, le stock, puis les exports et l’affichage mobile.
 
 ### Socle P01 conservé
 
@@ -96,7 +106,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Tableau de bord initial, sidebar rétractable, mobile responsive, thème clair/sombre/automatique.
 - Journal des connexions et modifications d'identité.
 
-Les indicateurs commerciaux ne sont pas simulés : les règlements ultérieurs, retours et rapports arriveront dans les phases suivantes (voir [feuille de route](docs/ROADMAP.md)).
+Les indicateurs commerciaux sont calculés depuis les données réelles. Voir la [feuille de route](docs/ROADMAP.md).
 
 ## Démarrage local — Windows PowerShell
 
@@ -106,7 +116,7 @@ Prérequis : Git, Python et Docker Desktop démarré.
 git clone https://github.com/hamapixel/emostock.git
 cd emostock
 git fetch origin
-git switch --track origin/feature/p08-proformas
+git switch --track origin/feature/p11-dashboard-reports
 if (!(Test-Path .env)) {
     Copy-Item .env.example .env
     $secret = python -c "import secrets; print(secrets.token_urlsafe(64))"
@@ -125,11 +135,11 @@ Pour actualiser une branche déjà récupérée sans écraser vos modifications 
 ```powershell
 git status --short
 git fetch origin
-git switch feature/p08-proformas
-git pull --ff-only origin feature/p08-proformas
+git switch feature/p11-dashboard-reports
+git pull --ff-only origin feature/p11-dashboard-reports
 docker compose up -d --build
 git rev-parse HEAD
-git rev-parse origin/feature/p08-proformas
+git rev-parse origin/feature/p11-dashboard-reports
 ```
 
 Les deux derniers SHA doivent être identiques si aucune modification locale n'est en attente. Les données PostgreSQL sont conservées dans le volume `pgdata`. Ne pas exécuter `docker compose down -v` sauf pour effacer volontairement la base.
@@ -154,7 +164,7 @@ docker compose exec backend python manage.py reset_owner_2fa NOM_UTILISATEUR
 
 Cette opération exige une confirmation et invalide les sessions pour réinscrire le propriétaire. Ne jamais partager la clé TOTP, les codes de secours, la base de données ou le fichier .env. La clé de chiffrement de la 2FA est dérivée de DJANGO_SECRET_KEY : la conserver avec les sauvegardes.
 
-## Vérifications de P01 à P08
+## Vérifications de P01 à P11
 
 - Django check, migrations et tests unitaires de connexion, CSRF, blocage, TOTP, codes de secours, permissions et personnalisation.
 - TypeScript et build Vite.
