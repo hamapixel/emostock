@@ -136,6 +136,10 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 
 Les indicateurs commerciaux sont calculés depuis les données réelles. Voir la [feuille de route](docs/ROADMAP.md).
 
+### Contrôles de saisie commerciale
+
+Les écrans de vente, conversion de proforma, règlement client et règlement fournisseur affichent le montant maximum autorisé et bloquent les dépassements. Le POS cumule les quantités de toutes les lignes d'un même produit en unité de base, conditionnements inclus. Les proformas restent sans réservation de stock ; la conversion vérifie les disponibilités. Le serveur contrôle à nouveau les limites lors de la transaction, y compris avec plusieurs vendeurs. Les espèces reçues au comptant peuvent être supérieures au total uniquement pour calculer la monnaie à rendre : seul le montant de la facture est encaissé.
+
 ## Démarrage local — Windows PowerShell
 
 Prérequis : Git, Python et Docker Desktop démarré.
