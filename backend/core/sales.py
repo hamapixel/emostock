@@ -2,7 +2,7 @@
 import uuid
 from decimal import Decimal, ROUND_HALF_UP
 from django.db import IntegrityError, transaction
-from django.db.models import Q, F, Sum, Exists, OuterRef
+from django.db.models import Q, F, Sum, Exists, OuterRef, Count, Min
 from django.http import JsonResponse
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -119,16 +119,30 @@ def customers(request):
         active=request.GET.get("active")
         if active in ("true","false"):q=q.filter(active=active=="true")
         scoped=in_scope(request.user)
-        if request.GET.get("debt")=="true":
-            q=q.filter(Exists(scoped.filter(customer_id=OuterRef("pk"),paid__lt=F("total")-F("returned_amount")+F("refunded_amount"))))
+        debt_only=request.GET.get("debt")=="true"
+        due=filter_paid(scoped,"due")
+        if debt_only:
+            q=q.filter(Exists(due.filter(customer_id=OuterRef("pk"))))
         rows,meta=paginate(q,request);rows=list(rows)
         sums={v["customer_id"]:v for v in scoped.filter(customer_id__in=[c.pk for c in rows]).values("customer_id").annotate(total_amount=Sum(NET_TOTAL),paid_amount=Sum(NET_PAID))}
+        outstanding={}
+        summary=None
+        if debt_only:
+            # Same warehouse scope and search as the visible list; independent of pagination.
+            selected=due.filter(customer_id__in=q.order_by().values("pk"))
+            totals=selected.aggregate(balance=Sum(NET_TOTAL-NET_PAID),invoices=Count("pk"),debtors=Count("customer_id",distinct=True))
+            summary={"balance":dt(totals["balance"] or Decimal(0)),"invoices":totals["invoices"],"debtors":totals["debtors"]}
+            outstanding={v["customer_id"]:v for v in due.filter(customer_id__in=[c.pk for c in rows]).values("customer_id").annotate(count=Count("pk"),oldest=Min("created_at"))}
         items=[]
         for c in rows:
             v=sums.get(c.pk,{})
             total=v.get("total_amount") or Decimal(0);paid=v.get("paid_amount") or Decimal(0)
-            items.append({**customer_data(c),"balance":dt(total-paid)})
-        return JsonResponse({"items":items,**meta})
+            row={**customer_data(c),"balance":dt(total-paid)}
+            if debt_only:
+                info=outstanding.get(c.pk,{})
+                row.update(due_count=info.get("count",0),oldest_due=info["oldest"].isoformat() if info.get("oldest") else None)
+            items.append(row)
+        return JsonResponse({"items":items,**meta,**({"debt_summary":summary} if debt_only else {})})
     if not allowed(request,"clients.create"):return forbidden()
     try:
         with transaction.atomic():

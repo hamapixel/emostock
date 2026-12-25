@@ -37,3 +37,28 @@ test('document tables retain native table semantics inside a keyboard-accessible
  assert.match(html,/<th>Montant \(F\)<\/th>/);
  assert.ok(html.includes(value));
 }));
+test('password fields are masked by default and expose an accessible independent toggle',async()=>component('components/PasswordField.tsx',m=>{
+ const html=renderToStaticMarkup(createElement(m.default,{label:'Nouveau mot de passe',value:'test-only',autoComplete:'new-password',onChange:()=>{}}));
+ assert.match(html,/type="password"/);
+ assert.match(html,/autocomplete="new-password"/i);
+ assert.match(html,/aria-label="Afficher nouveau mot de passe" aria-pressed="false"/);
+ assert.match(html,/<button type="button"/);
+}));
+test('debtor navigation is visible only with client access',async()=>component('components/SellerNavigation.tsx',m=>{
+ for(const permissions of [[],['clients.view']]){
+   const html=renderToStaticMarkup(createElement(m.default,{user:{username:'seller',is_owner:false,permissions},page:'debtors',onNavigate:()=>{}}));
+   assert.equal(html.includes('Débiteurs'),permissions.includes('clients.view'));
+ }
+}));
+test('shared sidebar account offers direct active profile link and logout',async()=>component('components/SidebarAccount.tsx',m=>{
+ const html=renderToStaticMarkup(createElement(m.default,{profileActive:true,onProfile:()=>{},onLogout:()=>{},logoutBusy:false}));
+ assert.match(html,/title="Mon profil" aria-current="page"/);
+ assert.match(html,/title="Déconnexion"/);
+}));
+test('installation panel explains browser fallback instead of promising unsupported installation',async()=>component('components/PwaStatus.tsx',m=>{
+ const html=renderToStaticMarkup(createElement(m.InstallAppPanel));
+ assert.match(html,/Installer EMOSTOCK/);
+ assert.match(html,/Comment installer/);
+ assert.match(html,/Connexion sécurisée nécessaire/);
+ assert.match(html,/Les opérations commerciales exigent une connexion au serveur/);
+}));

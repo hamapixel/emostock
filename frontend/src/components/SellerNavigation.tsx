@@ -1,7 +1,7 @@
-import {LayoutDashboard,ShoppingCart,ReceiptText,FileText,UserRound,Wallet,Package,Boxes,BarChart3} from 'lucide-react';
+import {LayoutDashboard,ShoppingCart,ReceiptText,FileText,UserRound,Wallet,Package,Boxes,BarChart3,CreditCard} from 'lucide-react';
 import type {User} from '../api';
 
-type SellerPage='dashboard'|'pos'|'sales'|'quotes'|'clients'|'cash'|'catalog'|'stock'|'purchases'|'reports';
+type SellerPage='dashboard'|'pos'|'sales'|'quotes'|'clients'|'debtors'|'cash'|'catalog'|'stock'|'purchases'|'reports';
 export default function SellerNavigation({user,page,onNavigate}:{user:User;page:string;onNavigate:(page:SellerPage)=>void}){
  const can=(p:string)=>user.permissions.includes(p);
  const items=[
@@ -10,6 +10,7 @@ export default function SellerNavigation({user,page,onNavigate}:{user:User;page:
    {page:'sales',label:can('sales.view_all')?'Ventes':'Mes ventes',icon:ReceiptText,show:can('sales.view_own')||can('sales.view_all'),active:page==='sales'},
    {page:'quotes',label:can('sales.view_all')?'Proformas':'Mes proformas',icon:FileText,show:can('quotes.manage'),active:page==='quotes'||page==='new-quote'},
    {page:'clients',label:'Clients',icon:UserRound,show:can('clients.view'),active:page==='clients'},
+   {page:'debtors',label:'Débiteurs',icon:CreditCard,show:can('clients.view'),active:page==='debtors'},
    {page:'cash',label:can('cash.view_all')?'Caisses':'Ma caisse',icon:Wallet,show:can('cash.manage_own')||can('cash.view_all'),active:page==='cash'||page==='cash-alerts'},
    {page:'catalog',label:'Produits',icon:Package,show:can('products.view'),active:page==='catalog'},
    {page:'stock',label:'Stocks',icon:Boxes,show:can('stock.view'),active:page==='stock'||page==='stock-alerts'},

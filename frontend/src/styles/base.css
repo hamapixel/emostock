@@ -398,14 +398,17 @@ label {
 .sidebar nav button:hover,.nav-logout:hover {
   background: #ffffff10
 }
-.sidebar nav button.active {
+.sidebar nav button.active,.sidebar-bottom .nav-logout.active {
   background: #ffffff19;
   color: white;
   font-weight: 700;
   box-shadow: inset 3px 0 #50d5ad
 }
 .sidebar-bottom {
-  margin-top: auto
+  margin-top: auto;
+  flex-shrink: 0;
+  display: grid;
+  gap: 4px;
 }
 .collapsed .sidebar nav span,.collapsed .sidebar-brand strong,.collapsed .nav-logout span {
   display: none

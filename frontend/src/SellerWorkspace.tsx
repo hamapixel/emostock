@@ -4,7 +4,7 @@ import {api,type User} from './api';
 import type {Target} from './Dashboard';
 import './styles/seller.css';
 
-type Destination='pos'|'new-quote'|'sales'|'quotes'|'cash'|'clients'|'stock'|'catalog';
+type Destination='pos'|'new-quote'|'sales'|'quotes'|'cash'|'clients'|'debtors'|'stock'|'catalog';
 type SaleItem={id:number;reference:string;customer:string;date:string;total:string;paid:string;balance:string;status:'paid'|'partial'|'unpaid'};
 type QuoteItem={id:number;reference:string;customer:string;date:string;total:string;status:'open'|'converted'|'cancelled'};
 type Workspace={
@@ -60,6 +60,7 @@ export default function SellerWorkspace({user,onNavigate,onOpen}:{user:User;onNa
       {can(user,'quotes.manage')&&<QuickAction icon={<FileText size={22}/>} label="Nouvelle proforma" description="Préparer un devis" onClick={()=>onNavigate('new-quote')}/>}
       {cashAllowed&&<QuickAction icon={<Wallet size={22}/>} label="Ma caisse" description="Mouvements et clôture" onClick={()=>onNavigate('cash')}/>}
       {can(user,'clients.view')&&<QuickAction icon={<UserRound size={22}/>} label="Clients" description="Fiches et règlements" onClick={()=>onNavigate('clients')}/>}
+      {can(user,'clients.view')&&<QuickAction icon={<CreditCard size={22}/>} label="Débiteurs" description="Factures et encaissements" onClick={()=>onNavigate('debtors')}/>}
       {can(user,'products.view')&&<QuickAction icon={<Package size={22}/>} label="Produits" description="Consulter le catalogue" onClick={()=>onNavigate('catalog')}/>}
       {can(user,'stock.view')&&<QuickAction icon={<Package size={22}/>} label="Disponibilité" description="Consulter les stocks" onClick={()=>onNavigate('stock')}/>}
     </div></section>

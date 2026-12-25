@@ -97,7 +97,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Vérifications des droits et dépôts côté serveur, prix d'achat et marge protégés. Les états de paiement et la dette actuelle peuvent évoluer après la date de vente ; la caisse est calculée par date réelle du mouvement.
 - Migration 0015 additive, sans effacer ni recalculer les anciennes ventes. Vérifier les chiffres du jour, d’hier et par vendeur, les dettes, le stock, puis les exports et l’affichage mobile.
 
-## P12 — Personnalisation, sauvegardes et préparation production (à valider)
+## P12 — Personnalisation, sauvegardes et préparation production (validée)
 
 - Le menu de navigation défile indépendamment du contenu ; en-tête, pied de sidebar et topbar restent visibles. Le mode POS conserve son interface plein écran.
 - POS et proformas : sélection rapide des produits en liste ou en cartes, choix mémorisé sur le navigateur, prix/unité et quantité disponible lisibles, sans changer les règles de stock et les permissions.
@@ -113,6 +113,15 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Accès réseau local optionnel avec `compose.lan.yaml` : téléphone ou autre PC sur le même réseau privé, données partagées sur le PC hôte, sans ouvrir PostgreSQL ni Django directement.
 - PWA installable via le navigateur avec HTTPS de confiance ou localhost : fichiers statiques versionnés, écran de secours hors connexion, état de connexion, bouton d’installation selon le navigateur et mise à jour non forcée. Pas de cache des données commerciales ni de file de transactions hors serveur : les ventes, crédits et mouvements exigent une connexion au serveur.
 - Préparation du déploiement WSGI Gunicorn + Nginx et assets Vite compilés, cookie sécurisé et contrôle des origines HTTPS. Les API commerciales ne sont pas mises en cache. Le déploiement public doit être validé sur l'infrastructure cible.
+
+## P13 — Recette finale et recouvrement (à valider)
+
+- Menu **Débiteurs** du propriétaire et des vendeurs avec le droit de consulter les clients : total à recouvrer, nombre de débiteurs et de factures, recherche, détail des factures non soldées et règlements séparés. Un vendeur voit les créances des dépôts auxquels il a accès ; l'encaissement exige les droits de règlement et une caisse ouverte.
+- Centre de notifications : alertes de stock et de caisse détaillées, compteurs et actualisation, accès direct à la caisse concernée et aux listes d'alertes. Les réponses restent limitées aux permissions du compte.
+- Affichage/masquage indépendant des mots de passe à la connexion, au changement obligatoire, dans le profil et dans les formulaires employés.
+- Accès direct à **Mon profil** en bas de la barre latérale, pour tous les comptes. Installation de la PWA depuis **Paramètres / Application** (propriétaire), **Mon profil / Application** (tous les comptes) ou le menu du compte ; les instructions du navigateur sont proposées lorsque le bouton d’installation native n’est pas disponible.
+- PWA : un échec ponctuel de la vérification serveur est retesté avant de signaler l'indisponibilité ; la connexion est revérifiée au retour sur l'application. L’écran de secours reste neutre pour le réseau local et la production. Pas de nouvelles écritures hors serveur.
+- Suivre la [recette P13](docs/RECETTE-P13.md) avant toute installation commerciale ; les tests PostgreSQL simultanés, la restauration et HTTPS réel restent à confirmer sur le poste cible.
 
 ### Socle P01 conservé
 
@@ -290,7 +299,7 @@ docker compose exec backend python manage.py reset_owner_2fa NOM_UTILISATEUR
 
 Cette opération exige une confirmation et invalide les sessions pour réinscrire le propriétaire. Ne jamais partager la clé TOTP, les codes de secours, la base de données ou le fichier .env. La clé de chiffrement de la 2FA est dérivée de DJANGO_SECRET_KEY : la conserver avec les sauvegardes.
 
-## Vérifications de P01 à P12
+## Vérifications de P01 à P13
 
 - Django check, migrations et tests unitaires de connexion, CSRF, blocage, TOTP, codes de secours, permissions et personnalisation.
 - TypeScript et build Vite.
