@@ -1,0 +1,128 @@
+/* employees — EMOSTOCK */
+
+.employee-modal {
+  width: min(800px,100%);
+  padding: 24px
+}
+.permission-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  padding-top: 17px
+}
+.permission-heading p {
+  font-size: .83rem;
+  color: var(--muted);
+  margin-top: 4px
+}
+.permission-groups {
+  display: grid;
+  gap: 12px
+}
+.permission-group {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px
+}
+.group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: .87rem;
+  padding-bottom: 5px
+}
+.group-title .text-button {
+  font-size: .77rem;
+  padding: 0;
+  min-height: 30px
+}
+.permission-items {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 9px 15px
+}
+.employee-profile .employee-avatar {
+  width: 58px;
+  height: 58px;
+  font-size: 1.15rem
+}
+.employee-profile h2 {
+  font-size: 1.35rem
+}
+.activity-list {
+  display: grid;
+  gap: 0
+}
+.activity-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: .87rem
+}
+.activity-icon {
+  width: 33px;
+  height: 33px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--success);
+  background: var(--soft);
+  flex-shrink: 0
+}
+.activity-row>div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere
+}
+.activity-row small {
+  display: block;
+  margin-top: 3px
+}
+.activity-row time {
+  font-size: .76rem;
+  color: var(--muted);
+  white-space: nowrap
+}
+.permission-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px
+}
+.permission-tags span {
+  background: var(--soft);
+  color: var(--text);
+  font-size: .8rem;
+  border-radius: 8px;
+  padding: 7px 10px
+}
+@media(max-width:600px) {
+  .employee-modal {
+    padding: 18px
+  }
+  .permission-items {
+    grid-template-columns: 1fr
+  }
+  .activity-row {
+    flex-wrap: wrap
+  }
+  .activity-row time {
+    margin-left: 44px
+  }
+  .employee-profile .employee-avatar {
+    height: 44px;
+    width: 44px
+  }
+}
+
+@media screen and (max-width: 760px) {
+  .employee-profile h2 { overflow-wrap: anywhere; }
+  .employee-profile .employee-avatar { flex-shrink: 0; }
+  .employee-edit-form { min-width: 0; }
+}

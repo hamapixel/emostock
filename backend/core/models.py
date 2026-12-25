@@ -8,9 +8,20 @@ class Branding(models.Model):
     phone = models.CharField(max_length=30, blank=True)
     address = models.CharField(max_length=240, blank=True)
     logo_data = models.BinaryField(blank=True, default=bytes)
+    document_header = models.BinaryField(blank=True, default=bytes)
+    document_format = models.CharField(max_length=2, choices=[("A4","A4"),("A5","A5")], default="A4")
+    document_font = models.CharField(max_length=12, choices=[("standard","Standard"),("large","Grande")], default="standard")
+    document_footer = models.CharField(max_length=360, blank=True, default="")
+    company_tax_id = models.CharField(max_length=80, blank=True, default="")
+    company_registration = models.CharField(max_length=80, blank=True, default="")
     updated_at = models.DateTimeField(auto_now=True)
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(id=1), name="branding_singleton")]
+
+class OwnerContact(models.Model):
+    # Owner's personal contact is separate from company branding and employee phone.
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="owner_contact")
+    phone = models.CharField(max_length=30, blank=True, default="")
 
 class OwnerSecurity(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)

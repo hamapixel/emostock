@@ -1,0 +1,164 @@
+/* purchases — EMOSTOCK */
+
+.purchase-badges {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap
+}
+.purchase-section {
+  margin-top: 16px
+}
+.purchase-section .panel-heading {
+  padding: 16px
+}
+.purchase-input-line {
+  display: grid;
+  grid-template-columns: 24px minmax(160px,2.2fr) minmax(120px,1.2fr) minmax(75px,1fr) minmax(90px,1fr) 32px;
+  gap: 9px;
+  align-items: start;
+  border: 1px solid var(--border);
+  padding: 12px;
+  border-radius: 12px
+}
+.purchase-input-line>* {
+  min-width: 0
+}
+.purchase-input-line .filter-select {
+  width: 100%;
+  min-width: 0
+}
+.purchase-input-line>.icon-button {
+  margin-top: 23px
+}
+.purchase-receive-line {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px
+}
+.purchase-receive-line small,.purchase-receive-line strong {
+  display: block
+}
+.purchase-receive-line .filter-select {
+  width: 100%
+}
+@media(max-width:760px) {
+  .purchase-input-line {
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr) 32px
+  }
+  .purchase-input-line>.stock-line-index,.purchase-input-line>div {
+    grid-column: 1/-1
+  }
+  .purchase-input-line>label:nth-of-type(1) {
+    grid-column: 1/-1
+  }
+  .purchase-receive-line {
+    grid-template-columns: 1fr 1fr
+  }
+  .purchase-receive-line>div:first-child {
+    grid-column: 1/-1
+  }
+  .purchase-input-line>.icon-button {
+    margin-top: 22px
+  }
+}
+.purchase-detail-total {
+  margin-bottom: 16px
+}
+.purchase-supplier-control {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0
+}
+.purchase-supplier-control>.stock-picker {
+  flex: 1;
+  min-width: 0
+}
+.purchase-supplier-control>button {
+  flex-shrink: 0;
+  padding: 9px 12px;
+  white-space: nowrap
+}
+.purchase-modal-compact {
+  max-width: 540px;
+  width: min(540px,100%)
+}
+@media(max-width:600px) {
+  .purchase-supplier-control>button {
+    padding: 8px 10px
+  }
+  .purchase-modal-compact .form-grid {
+    grid-template-columns: 1fr
+  }
+}
+.purchase-price-hint {
+  display: block;
+  line-height: 1.4;
+  margin-top: 3px;
+  overflow-wrap: anywhere
+}
+.purchase-use-price {
+  padding: 2px 0;
+  min-height: 0;
+  font-size: .74rem;
+  display: block;
+  text-align: left
+}
+.purchase-payment-box {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  background: var(--panel)
+}
+.purchase-payment-box h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px
+}
+.purchase-pay-choices {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 8px
+}
+.purchase-pay-choices button {
+  min-height: 40px;
+  padding: 8px
+}
+.purchase-payment-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  background: var(--soft);
+  padding: 13px;
+  border-radius: 8px
+}
+.purchase-payment-summary>div {
+  display: grid;
+  gap: 4px
+}
+.purchase-payment-summary strong {
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums
+}
+@media(max-width:600px) {
+  .purchase-pay-choices {
+    grid-template-columns: repeat(2,minmax(0,1fr))
+  }
+  .purchase-payment-box {
+    padding: 10px
+  }
+}
+
+@media screen and (max-width: 760px) {
+  .purchase-supplier-control { min-width: 0; }
+  .purchase-input-line > .icon-button { width: 36px; height: 44px; }
+  .purchase-payment-summary { gap: 8px; }
+  .purchase-payment-summary > div { min-width: 0; overflow-wrap: anywhere; }
+  .purchase-pay-choices button { min-height: 44px; }
+}

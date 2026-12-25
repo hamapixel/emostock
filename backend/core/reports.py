@@ -173,6 +173,54 @@ def overview(request):
         response=JsonResponse(result);response["Cache-Control"]="no-store";return response
     except ValidationError as exc:return fail_response(exc)
 
+
+@require_GET
+def my_workspace(request):
+    """Personal commercial activity only, even for employees with global report rights."""
+    if not request.user.is_authenticated:
+        return forbidden()
+    if request.GET.get("seller"):
+        return error("Cet espace est réservé à votre propre activité.", 400)
+    try:
+        f = Filters(request)
+        f.seller = request.user.pk
+        sold = f.sold()
+        returns = f.returned()
+        quotes = f.quotes()
+        cash = f.cash().filter(session__user=request.user)
+        own_cash = None
+        if f.can_cash:
+            session = CashSession.objects.filter(user=request.user, status="open").first()
+            if session is None:
+                session = CashSession.objects.filter(user=request.user, business_date=f.today).order_by("-opened_at", "-pk").first()
+            if session:
+                own_cash = {
+                    "id": session.pk, "reference": session.reference,
+                    "business_date": session.business_date.isoformat(),
+                    "status": session.status,
+                    "overdue": session.status == "open" and session.business_date < f.today,
+                }
+        result = {
+            "today": f.today.isoformat(), "from": f.start.isoformat(), "to": f.end.isoformat(),
+            "sales": sales_stats(f, sold, returns) if f.can_sales else None,
+            "cash": cash_stats(f, cash) if f.can_cash else None,
+            "cash_session": own_cash,
+            "quotes": serial({"count": quotes.count(), "total": total(quotes, "total"), "open": quotes.filter(status="open").count()}) if f.can_quotes else None,
+            "recent_sales": [{
+                "id": sale.pk, "reference": sale.reference, "customer": sale.customer_name,
+                "date": sale.created_at.isoformat(), "total": dt(sale.net_total),
+                "paid": dt(sale.net_paid), "balance": dt(sale.balance), "status": payment_status(sale),
+            } for sale in sold.order_by("-created_at", "-pk")[:6]] if f.can_sales else [],
+            "recent_quotes": [{
+                "id": quote.pk, "reference": quote.reference, "customer": quote.customer_name,
+                "date": quote.created_at.isoformat(), "total": dt(quote.total), "status": quote.status,
+            } for quote in quotes.order_by("-created_at", "-pk")[:5]] if f.can_quotes else [],
+        }
+        return JsonResponse(result)
+    except ValidationError as exc:
+        return fail_response(exc)
+
+
 def goods_rows(f):
     rows={}
     def row(pid,unit,designation):

@@ -87,7 +87,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Onglet Retours : recherche, filtres, pagination, sommes, fiche de retour et aperçu avant impression ; historique des avoirs et statut sur la vente, montants nets sur les fiches clients et liste de ventes, catégorie « Remboursements clients » dans le journal de caisse.
 - Migration 0014 additive : conserve les factures, encaissements, proformas et stocks existants.
 
-## P11 — Tableau de bord et rapports (à valider)
+## P11 — Tableau de bord et rapports (validée)
 
 - Accueil commercial sur la journée de Bamako, filtres aujourd’hui/hier/avant-hier/7 jours/mois/période (366 jours maximum), vendeur et dépôt. Actualisation automatique toutes les 60 secondes et manuelle.
 - Chiffre d’affaires facturé/net des avoirs distinct des encaissements réels (ventes, règlements ultérieurs, remboursements). Crédit initial, dette actuelle totale et solde des factures de la période, états payées/partielles/impayées, proformas et alertes de stock/caisse.
@@ -96,6 +96,23 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Activité de chaque vendeur, ventes et proformas attribuées au créateur, encaissements au caissier ; liens vers les opérations. Rapports des marchandises vendues, ventes, proformas, règlements, avoirs et mouvements de caisse, recherche et pagination, export Excel, aperçu imprimable (PDF via le dialogue d’impression du navigateur).
 - Vérifications des droits et dépôts côté serveur, prix d'achat et marge protégés. Les états de paiement et la dette actuelle peuvent évoluer après la date de vente ; la caisse est calculée par date réelle du mouvement.
 - Migration 0015 additive, sans effacer ni recalculer les anciennes ventes. Vérifier les chiffres du jour, d’hier et par vendeur, les dettes, le stock, puis les exports et l’affichage mobile.
+
+## P12 — Personnalisation, sauvegardes et préparation production (à valider)
+
+- Le menu de navigation défile indépendamment du contenu ; en-tête, pied de sidebar et topbar restent visibles. Le mode POS conserve son interface plein écran.
+- POS et proformas : sélection rapide des produits en liste ou en cartes, choix mémorisé sur le navigateur, prix/unité et quantité disponible lisibles, sans changer les règles de stock et les permissions.
+- Finitions mobiles : les fenêtres de saisie conservent le titre et le bouton de fermeture lors du défilement ; les bons et factures alignent montants et quantités sans découper les chiffres à l’écran ; les tableaux exceptionnellement larges défilent indépendamment de la feuille, sans modifier le format d’impression. Les filtres et commandes des rapports sont disposés de manière compacte.
+- Accueil vendeur personnel : raccourcis vers les opérations autorisées, état de sa caisse, ventes, crédits, règlements et proformas par période. Le serveur limite les indicateurs aux opérations de l’utilisateur connecté ; l’accueil propriétaire reste inchangé.
+- **Mon profil**, accessible depuis le menu du compte par tout utilisateur connecté : nom, prénom, email facultatif, téléphone, identifiant/rôle en lecture seule, date de connexion et état de la 2FA. Changement de mot de passe avec ancien mot de passe, confirmation, validations Django, limitation des tentatives, audit et invalidation des autres sessions. Les réglages de sécurité et droits administratifs ne sont pas modifiables via ce profil.
+- Paramètres **Entreprise / Documents et impression / Sauvegardes** : logo, nom, coordonnées, NIF et RCCM facultatifs, en-tête importé PNG/JPEG (horizontal, 2 Mo maximum), texte de pied de page, écritures standard ou grandes, aperçu modèle.
+- Format A4/A5 portrait par défaut et choix modifiable dans chaque aperçu. Les documents continuent à afficher les références, les données métier et l’utilisateur connecté qui imprime. Pour un rapport large comportant de nombreuses colonnes, privilégier A4. Les documents réimprimés utilisent la personnalisation actuelle.
+- Migrations 0016 et 0017 additives ; les paramètres précédents restent valides et les documents n’altèrent pas les stocks/caisses.
+- Sauvegarde PostgreSQL custom automatique toutes les 24 h pendant que Docker fonctionne, première sauvegarde au démarrage après les migrations. Archivage et téléchargement propriétaire, déclenchement manuel depuis les paramètres, journal d’audit. Au plus 60 copies et environ 30 jours de conservation. Les archives sont dans le volume local privé `backup_data`, hors Git ; téléchargez régulièrement une copie vers un support séparé. Les sauvegardes ne sont pas chiffrées au niveau du fichier : protégez les volumes, les téléchargements et le poste.
+- Restauration sûre vers une nouvelle base PostgreSQL, jamais par écrasement de la base opérationnelle. Procédure ci-dessous. Conserver séparément la clé `DJANGO_SECRET_KEY` et les secrets PostgreSQL dans un emplacement sûr ; ils ne sont pas inclus dans les archives.
+- Styles communs et styles par module séparés dans `frontend/src/styles/` ; les écrans React et leurs CSS spécifiques sont chargés à la demande. Docker local sert le build Vite optimisé plutôt que le serveur de développement.
+- Accès réseau local optionnel avec `compose.lan.yaml` : téléphone ou autre PC sur le même réseau privé, données partagées sur le PC hôte, sans ouvrir PostgreSQL ni Django directement.
+- PWA installable via le navigateur avec HTTPS de confiance ou localhost : fichiers statiques versionnés, écran de secours hors connexion, état de connexion, bouton d’installation selon le navigateur et mise à jour non forcée. Pas de cache des données commerciales ni de file de transactions hors serveur : les ventes, crédits et mouvements exigent une connexion au serveur.
+- Préparation du déploiement WSGI Gunicorn + Nginx et assets Vite compilés, cookie sécurisé et contrôle des origines HTTPS. Les API commerciales ne sont pas mises en cache. Le déploiement public doit être validé sur l'infrastructure cible.
 
 ### Socle P01 conservé
 
@@ -116,7 +133,7 @@ Prérequis : Git, Python et Docker Desktop démarré.
 git clone https://github.com/hamapixel/emostock.git
 cd emostock
 git fetch origin
-git switch --track origin/feature/p11-dashboard-reports
+git switch --track origin/feature/p12-documents-backups
 if (!(Test-Path .env)) {
     Copy-Item .env.example .env
     $secret = python -c "import secrets; print(secrets.token_urlsafe(64))"
@@ -135,14 +152,64 @@ Pour actualiser une branche déjà récupérée sans écraser vos modifications 
 ```powershell
 git status --short
 git fetch origin
-git switch feature/p11-dashboard-reports
-git pull --ff-only origin feature/p11-dashboard-reports
+git switch feature/p12-documents-backups
+git pull --ff-only origin feature/p12-documents-backups
 docker compose up -d --build
 git rev-parse HEAD
-git rev-parse origin/feature/p11-dashboard-reports
+git rev-parse origin/feature/p12-documents-backups
 ```
 
 Les deux derniers SHA doivent être identiques si aucune modification locale n'est en attente. Les données PostgreSQL sont conservées dans le volume `pgdata`. Ne pas exécuter `docker compose down -v` sauf pour effacer volontairement la base.
+
+## Accès depuis un téléphone ou un autre PC (réseau local privé)
+
+Le PC qui héberge Docker doit rester allumé. Les appareils utilisent les mêmes comptes, stocks, factures et caisses sur ce serveur ; aucun accès Internet n'est nécessaire tant que le réseau local et Docker fonctionnent. Le réseau doit être privé et de confiance.
+
+Dans PowerShell, sur le PC hôte :
+
+```powershell
+ipconfig
+# Exemple uniquement : remplacer par l'adresse IPv4 de la carte Wi-Fi/Ethernet active.
+$env:LAN_IP = "192.168.1.23"
+docker compose -f compose.yaml -f compose.lan.yaml up -d --build --wait
+```
+
+Connecter le téléphone ou l'autre ordinateur au même réseau, puis ouvrir `http://192.168.1.23:8085` (remplacer l'IP et le port par les vôtres). Le PC hôte peut toujours utiliser `http://127.0.0.1:8085`. Si Windows bloque le port, autoriser TCP 8085 uniquement depuis le sous-réseau local et sur le profil réseau privé, sans désactiver le pare-feu. Par exemple, dans PowerShell administrateur (adapter le port si nécessaire) :
+
+```powershell
+New-NetFirewallRule -DisplayName "EMOSTOCK LAN" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8085 -Profile Private -RemoteAddress LocalSubnet
+```
+
+Si l'adresse du PC change, actualiser `LAN_IP` et relancer la composition. Pour revenir au mode strictement local (depuis le même dossier) : `docker compose -f compose.yaml up -d --wait`. Le volume PostgreSQL reste inchangé.
+
+HTTP sur le réseau local convient à une validation sur un réseau privé isolé ; les identifiants et les données ne sont pas chiffrés en transit. Pour l'utilisation commerciale depuis plusieurs appareils, configurer HTTPS avec un certificat de confiance. L'installation PWA et son service worker requièrent un contexte sécurisé (HTTPS ou localhost). En cas d'arrêt du serveur ou de perte du Wi-Fi, les écritures ne peuvent pas être enregistrées ; aucune synchronisation hors serveur n'est encore fournie. Ne pas rediriger le port 8085 depuis Internet.
+
+## Réseau local sécurisé et PWA (Windows / Android / iOS)
+
+Le mode HTTP précédent reste limité à la recette sur un réseau privé de confiance. Pour une installation réelle, utiliser la composition de production avec le proxy TLS local. Cette option nécessite Docker Compose 2.24+ et conserve les volumes existants. Sur Windows PowerShell, avec le véritable IPv4 du PC :
+
+```powershell
+$env:LAN_IP = "192.168.1.21"
+$env:LAN_HTTPS_PORT = "8443"
+$env:DJANGO_PROD_ALLOWED_HOSTS = "localhost,127.0.0.1,backend,$env:LAN_IP"
+$env:DJANGO_PROD_CSRF_ORIGINS = "https://localhost:8443,https://127.0.0.1:8443,https://${env:LAN_IP}:8443"
+docker compose -f compose.production.yaml -f compose.lan-secure.yaml up -d --build --wait --remove-orphans
+docker compose -f compose.production.yaml -f compose.lan-secure.yaml logs --tail 30 gateway
+```
+
+Caddy crée sa propre autorité locale dans le volume privé `lan_tls_data`. Les appareils ne la connaissent pas initialement : **ne pas ignorer les avertissements du navigateur**. Extraire uniquement le certificat public de cette autorité depuis Docker après la première création :
+
+```powershell
+docker compose -f compose.production.yaml -f compose.lan-secure.yaml cp gateway:/data/caddy/pki/authorities/local/root.crt "$env:TEMP\emostock-lan-root.crt"
+```
+
+Vérifier l’origine du certificat (il doit venir de votre propre conteneur). Sur le PC, importer ce certificat dans les autorités de confiance de votre compte Windows si vous acceptez de faire confiance à cette autorité locale : `certutil -user -addstore Root "$env:TEMP\emostock-lan-root.crt"`. Sur Android ou iOS, transférer **uniquement le certificat public** sur un appareil de confiance, puis l’importer comme autorité CA dans les réglages système ; sur iOS activer aussi sa confiance complète dans Réglages > Général > Informations > Réglages des certificats. Les menus exacts dépendent du système et certains appareils administrés bloquent les CA locales. Ne jamais partager les clés privées de Caddy ni installer une autorité obtenue auprès d’un tiers. Protéger le PC et ses volumes ; retirer cette autorité des appareils si le serveur est retiré ou compromis.
+
+Accéder ensuite à `https://localhost:8443` sur le PC ou `https://192.168.1.21:8443` sur le téléphone. Vérifier qu'aucun avertissement de certificat n'apparaît. Installer via le menu du compte si le navigateur propose l’installation, ou via « Ajouter à l’écran d’accueil » dans le navigateur. Autoriser TCP 8443 dans le pare-feu Windows uniquement sur réseau privé, sous-réseau local, si nécessaire ; aucune redirection Internet. Les ports du backend, de la base et du frontend HTTP ne sont pas publiés dans cette composition.
+
+Le service worker conserve uniquement du code JS/CSS public et une page statique de secours. Il ne conserve pas les clients, sessions, factures, stocks, sauvegardes ou paiements. Les mises à jour attendent la fermeture des anciens onglets pour ne pas interrompre le POS. En cas de perte du serveur, le bandeau de connexion s’affiche ; la vente n'est jamais rejouée automatiquement. Si une écriture a été envoyée et que sa réponse est perdue, vérifier l’historique avant toute nouvelle saisie. Internet coupé mais serveur accessible sur le Wi-Fi : toutes les opérations restent utilisables. Appareil réellement isolé du serveur : aucune écriture commerciale hors ligne n’est validée.
+
+Pour revenir au mode de recette HTTP, relancer la composition initiale (`docker compose -f compose.yaml -f compose.lan.yaml up -d --build --wait --remove-orphans`) sans supprimer les volumes. Les sessions HTTPS et HTTP restent distinctes.
 
 ## Tests
 
@@ -150,9 +217,68 @@ Les deux derniers SHA doivent être identiques si aucune modification locale n'e
 docker compose exec backend python manage.py check
 docker compose exec backend python manage.py test core
 docker compose exec frontend npm run build
+docker compose exec frontend npm run test:pwa
+docker compose exec frontend npm run test:ui
 ```
 
-La composition est un environnement de **développement local**, exposé sur 127.0.0.1. Le déploiement public nécessitera un serveur WSGI, un proxy HTTPS ainsi que les sauvegardes et la configuration de production prévues en P12. Ne pas déployer le serveur de développement Django/Vite sur Internet.
+La composition par défaut est un environnement de **développement local**, exposé sur 127.0.0.1. Ne pas exposer Django runserver ni Vite preview sur Internet.
+
+## Sauvegardes et restauration (Windows PowerShell)
+
+1. Ouvrir **Paramètres → Sauvegardes** après le démarrage de Docker. Attendre la première copie, ou demander une sauvegarde manuelle. La copie est effectuée par le service `backup` ; actualisation toutes les cinq secondes. Une demande dans la minute suivant une copie réussie est ignorée par le service pour éviter les doublons.
+2. Télécharger régulièrement une archive `emostock-AAAAMMJJTHHMMSSZ.dump` et la copier sur un support physique séparé ou un stockage privé chiffré. Ne pas publier d’archive, de clé secrète ni de fichier .env. L'arrêt du PC ou de Docker interrompt les sauvegardes planifiées.
+3. Vérifier les journaux si la sauvegarde échoue :
+
+```powershell
+docker compose ps
+docker compose logs --tail 80 backup
+```
+
+Si une ancienne copie du script sous Windows a des fins de ligne CRLF, le message `set: line 3: illegal option` apparaît. Mettre Git à jour : `.gitattributes` impose LF sur les scripts shell. Redémarrer ensuite le service : `docker compose restart backup`. Vérifier avec `git ls-files --eol ops/backup.sh` (attendu : `i/lf w/lf`).
+
+**Restaurer une copie vers une NOUVELLE base** (pas de suppression de la base actuelle). Effectuer cette opération sur le serveur en tant que propriétaire, uniquement à partir d'une archive EMOSTOCK de confiance. Choisir un nom libre, par exemple `emostock_restauree`. Ne jamais importer une archive tierce non vérifiée. Si la copie a été téléchargée sur un support externe, recopier d'abord le fichier dans le volume via `docker compose cp` (adapter le vrai nom).
+
+```powershell
+docker compose exec backup ls -lt /backups
+# Exemple : remplacer par le vrai nom de l'archive :
+docker compose exec backup sh /ops/backup.sh restore emostock-20261225T150000Z.dump emostock_restauree
+```
+
+La commande échoue si le nom de la base cible existe, si c’est la base active ou si l’archive est invalide ; elle ne touche pas la base actuelle. Après succès, contrôler le contenu dans la nouvelle base avant toute bascule. Les sessions de la base restaurée sont invalidées. Si l’archive est antérieure à P12, les migrations seront exécutées au démarrage.
+
+Pour basculer volontairement :
+
+```powershell
+docker compose stop frontend backend backup
+notepad .env
+# Modifier uniquement POSTGRES_DB=emostock_restauree
+# Conserver DJANGO_SECRET_KEY, POSTGRES_USER et POSTGRES_PASSWORD d’origine.
+docker compose up -d --build --wait
+```
+
+L'ancienne base reste dans le même volume PostgreSQL : remettre l'ancien POSTGRES_DB pour revenir à celle-ci. Ne jamais exécuter `docker compose down -v` (cela efface les bases et les copies locales).
+
+## Préparation à la production
+
+Le fichier autonome `compose.production.yaml` utilise PostgreSQL, Gunicorn, Nginx et le service de sauvegarde. Il ne publie que le port HTTP de Nginx sur **127.0.0.1**, prévu derrière un proxy HTTPS de confiance installé sur le même serveur. Sur un VPS, le proxy doit terminer TLS, préserver le Host public, et transmettre vers ce port local. Ne pas publier directement le conteneur backend. La passerelle Nginx interne écrase le protocole transmis avec HTTPS ; ne pas l'exposer directement en HTTP sur Internet.
+
+Dans .env, ajouter avec le domaine réel :
+
+```dotenv
+DJANGO_PROD_ALLOWED_HOSTS=emostock.exemple.ml,backend
+DJANGO_PROD_CSRF_ORIGINS=https://emostock.exemple.ml
+APP_PORT=8085
+```
+
+Utiliser un nom de domaine réellement contrôlé, HTTPS valide et une clé Django robuste générée à l'installation. Sur un serveur distinct, préparer la configuration et démarrer :
+
+```bash
+docker compose -f compose.production.yaml up -d --build --wait
+docker compose -f compose.production.yaml ps
+docker compose -f compose.production.yaml logs --tail 80 backup
+```
+
+Le fichier de production est distinct du développement ; ne pas lancer les deux configurations simultanément sur les mêmes ports/volumes. Pour convertir une installation existante, sauvegarder puis arrêter les services de développement avant de démarrer la composition de production. Vérifier la connexion propriétaire, permissions, ventes, caisse, pièces jointes, impression, sauvegarde/restauration d'essai et comportement HTTPS sur le vrai serveur. Aucune publication publique n’est effectuée automatiquement. Les commandes de gestion sur le serveur de production doivent inclure `-f compose.production.yaml`.
 
 ### Récupération 2FA (administration serveur uniquement)
 
@@ -164,7 +290,7 @@ docker compose exec backend python manage.py reset_owner_2fa NOM_UTILISATEUR
 
 Cette opération exige une confirmation et invalide les sessions pour réinscrire le propriétaire. Ne jamais partager la clé TOTP, les codes de secours, la base de données ou le fichier .env. La clé de chiffrement de la 2FA est dérivée de DJANGO_SECRET_KEY : la conserver avec les sauvegardes.
 
-## Vérifications de P01 à P11
+## Vérifications de P01 à P12
 
 - Django check, migrations et tests unitaires de connexion, CSRF, blocage, TOTP, codes de secours, permissions et personnalisation.
 - TypeScript et build Vite.

@@ -1,0 +1,151 @@
+/* cash — EMOSTOCK */
+
+.cash-stats {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 12px;
+  margin: 16px 0
+}
+.cash-stats .employee-stat {
+  min-width: 0
+}
+.cash-stats .employee-stat strong {
+  overflow-wrap: anywhere;
+  font-size: clamp(1rem,1.6vw,1.45rem)
+}
+.cash-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap
+}
+.cash-section {
+  margin: 16px 0
+}
+.cash-section .panel-heading {
+  padding: 16px
+}
+.cash-difference {
+  display: flex;
+  justify-content: space-between;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums
+}
+.cash-balanced {
+  color: var(--success);
+  background: var(--soft)
+}
+.cash-unbalanced {
+  color: var(--danger);
+  background: var(--soft)
+}
+.cash-identity .stock-info-head .stock-badge {
+  margin-left: auto
+}
+.cash-identity .alert {
+  margin-bottom: 15px
+}
+.cash-reconciliation {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  justify-content: space-between;
+  padding: 18px;
+  flex-wrap: wrap;
+  margin: 16px 0
+}
+.cash-reconciliation>div {
+  display: grid;
+  gap: 5px
+}
+.cash-reconciliation strong {
+  font-size: 1.15rem
+}
+.cash-reconciliation>p {
+  flex-basis: 100%;
+  overflow-wrap: anywhere
+}
+.cash-journal-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 18px;
+  margin-top: 14px
+}
+.cash-empty {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+  padding: 45px 18px
+}
+.cash-empty p {
+  max-width: 440px
+}
+@media(max-width:1000px) {
+  .cash-stats {
+    grid-template-columns: repeat(2,minmax(0,1fr))
+  }
+}
+@media(max-width:600px) {
+  .cash-stats {
+    gap: 8px
+  }
+  .cash-stats .employee-stat {
+    padding: 12px 9px;
+    gap: 7px
+  }
+  .cash-stats .employee-stat .feature-icon {
+    width: 34px;
+    height: 34px
+  }
+  .cash-actions {
+    width: 100%
+  }
+  .cash-actions button {
+    flex: 1 1 100px
+  }
+  .cash-journal-link {
+    flex-wrap: wrap
+  }
+  .cash-reconciliation {
+    gap: 13px
+  }
+}
+.cash-categories {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 12px;
+  padding: 16px;
+  margin: 16px 0
+}
+.cash-categories>div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere
+}
+@media(max-width:600px) {
+  .cash-categories {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 15px
+  }
+}
+.cash-categories {
+  grid-template-columns: repeat(auto-fit,minmax(130px,1fr))
+}
+@media(max-width:600px) {
+  .cash-categories {
+    grid-template-columns: repeat(2,minmax(0,1fr))
+  }
+}
+
+@media screen and (max-width: 760px) {
+  .cash-stats .employee-stat strong { font-size: clamp(1rem,4.2vw,1.32rem); overflow-wrap: anywhere; }
+  .cash-stats .employee-stat { min-width: 0; }
+  .cash-actions > button { min-width: 0; }
+  .cash-categories { padding: 12px; gap: 10px; }
+  .cash-journal-link > button { width: 100%; }
+}

@@ -1,0 +1,10 @@
+# Optional local-network access. Keep the default loopback binding as well.
+# LAN_IP must be the IPv4 address of the host on the trusted private network.
+services:
+  backend:
+    environment:
+      DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend},${LAN_IP:?Renseigner LAN_IP avec l'adresse IPv4 du PC}"
+      DJANGO_CSRF_TRUSTED_ORIGINS: "${DJANGO_CSRF_TRUSTED_ORIGINS:-http://localhost:8085,http://127.0.0.1:8085},http://${LAN_IP}:${APP_PORT:-8085}"
+  frontend:
+    ports:
+      - "${LAN_IP:?Renseigner LAN_IP}:${APP_PORT:-8085}:5173"

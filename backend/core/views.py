@@ -38,13 +38,17 @@ def brand_data(b, private=False):
     data = {"app_name": b.app_name, "company_name": b.company_name,
         "logo_url": f"/api/logo/?v={int(b.updated_at.timestamp() * 1000)}" if b.logo_data else None}
     if private:
-        data.update(phone=b.phone, address=b.address)
+        data.update(phone=b.phone, address=b.address,
+            document_header_url=f"/api/document-header/?v={int(b.updated_at.timestamp() * 1000)}" if b.document_header else None,
+            document_format=b.document_format, document_font=b.document_font, document_footer=b.document_footer,
+            company_tax_id=b.company_tax_id, company_registration=b.company_registration)
     return data
 
 def user_data(u):
     profile = getattr(u, "employee", None)
     return {"username": u.get_username(), "name": u.get_full_name() or u.get_username(),
             "role": "Propriétaire" if u.is_superuser else profile.get_role_display() if profile else "Employé",
+            "role_code": "owner" if u.is_superuser else profile.role if profile else "employee",
             "is_owner": u.is_superuser, "permissions": user_permissions(u)}
 
 def pending(request):
@@ -53,6 +57,13 @@ def pending(request):
         request.session.pop("pending_auth", None)
         return None
     return value
+
+@require_GET
+def manifest(request):
+    b=brand()
+    r=JsonResponse({"id":"/","name":b.app_name,"short_name":b.app_name[:24],"start_url":"/","scope":"/","display":"standalone","lang":"fr","theme_color":"#0b6b54","background_color":"#f2f6f4","icons":[{"src":f"/icon-{size}.png","sizes":f"{size}x{size}","type":"image/png","purpose":"any"} for size in (192,512)]},content_type="application/manifest+json")
+    r["Cache-Control"]="private, no-store"
+    return r
 
 @require_GET
 def health(request):
@@ -218,6 +229,35 @@ def logo(request):
     response["Cache-Control"] = "no-cache"
     return response
 
+@require_GET
+def document_header(request):
+    if not request.user.is_authenticated or not request.user.is_active:
+        return error("Authentification requise.", 403)
+    b=brand()
+    if not b.document_header:return HttpResponse(status=404)
+    response=HttpResponse(bytes(b.document_header),content_type="image/png")
+    response["Cache-Control"]="private, no-store"
+    return response
+
+def processed_image(image, label, size, megapixels, thumbnail):
+    if image.size>size:
+        raise ValidationError(f"{label} : fichier limité à {size//(1024*1024)} Mo.")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(image) as im:
+                if im.format not in ("PNG","JPEG") or im.width*im.height>megapixels:
+                    raise ValidationError(f"{label} : PNG/JPEG, {megapixels//1000000} mégapixels maximum.")
+                im.load()
+                from PIL import ImageOps
+                im=ImageOps.exif_transpose(im)
+                im.thumbnail(thumbnail)
+                buf=io.BytesIO()
+                im.convert("RGBA").save(buf,format="PNG",optimize=True)
+                return buf.getvalue()
+    except (UnidentifiedImageError,OSError,ValueError,Image.DecompressionBombError,Image.DecompressionBombWarning):
+        raise ValidationError(f"{label} : image non valide.")
+
 @require_POST
 def branding_update(request):
     if not request.user.is_authenticated or not request.user.is_superuser:
@@ -229,32 +269,26 @@ def branding_update(request):
         if not isinstance(value, str) or len(value.strip()) > max_len or (key == "app_name" and not value.strip()):
             return error("Vérifiez les informations saisies.")
         fields[key] = value.strip()
-    image = request.FILES.get("logo")
-    logo_bytes = None
-    if image:
-        if image.size > 2 * 1024 * 1024:
-            return error("Logo limité à 2 Mo.")
-        try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("error", Image.DecompressionBombWarning)
-                with Image.open(image) as im:
-                    if im.format not in ("PNG", "JPEG") or im.width * im.height > 4_000_000:
-                        return error("Logo PNG/JPEG, 4 mégapixels maximum.")
-                    im.load()
-                    im.thumbnail((720, 720))
-                    buf = io.BytesIO()
-                    im.convert("RGBA").save(buf, format="PNG")
-                    logo_bytes = buf.getvalue()
-        except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning):
-            return error("Image non valide.")
-    elif source.get("remove_logo") == "1":
-        logo_bytes = b""
+    for key, limit in (("document_footer",360),("company_tax_id",80),("company_registration",80)):
+        if key not in source:continue  # Backwards compatible for existing clients.
+        value=source.get(key)
+        if not isinstance(value,str) or len(value.strip())>limit:return error("Vérifiez les informations documentaires.")
+        fields[key]=value.strip()
+    for key, choices in (("document_format",("A4","A5")),("document_font",("standard","large"))):
+        if key in source:
+            if source.get(key) not in choices:return error("Format documentaire invalide.")
+            fields[key]=source.get(key)
+    try:
+        logo_bytes=processed_image(request.FILES["logo"],"Logo",2*1024*1024,4_000_000,(720,720)) if request.FILES.get("logo") else b"" if source.get("remove_logo")=="1" else None
+        header_bytes=processed_image(request.FILES["document_header"],"En-tête",2*1024*1024,8_000_000,(1800,600)) if request.FILES.get("document_header") else b"" if source.get("remove_document_header")=="1" else None
+    except ValidationError as exc:return error(exc.messages[0])
     with transaction.atomic():
         b, _ = Branding.objects.select_for_update().get_or_create(pk=1)
         for key, value in fields.items():
             setattr(b, key, value)
         if logo_bytes is not None:
             b.logo_data = logo_bytes
+        if header_bytes is not None:b.document_header=header_bytes
         b.save()
         AuditEvent.objects.create(actor=request.user, action="branding.updated")
     return JsonResponse({"branding": brand_data(b, True)})
