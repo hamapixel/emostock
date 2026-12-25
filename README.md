@@ -87,7 +87,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Onglet Retours : recherche, filtres, pagination, sommes, fiche de retour et aperçu avant impression ; historique des avoirs et statut sur la vente, montants nets sur les fiches clients et liste de ventes, catégorie « Remboursements clients » dans le journal de caisse.
 - Migration 0014 additive : conserve les factures, encaissements, proformas et stocks existants.
 
-## P11 — Tableau de bord et rapports (à valider)
+## P11 — Tableau de bord et rapports (validée)
 
 - Accueil commercial sur la journée de Bamako, filtres aujourd’hui/hier/avant-hier/7 jours/mois/période (366 jours maximum), vendeur et dépôt. Actualisation automatique toutes les 60 secondes et manuelle.
 - Chiffre d’affaires facturé/net des avoirs distinct des encaissements réels (ventes, règlements ultérieurs, remboursements). Crédit initial, dette actuelle totale et solde des factures de la période, états payées/partielles/impayées, proformas et alertes de stock/caisse.
@@ -96,6 +96,16 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Activité de chaque vendeur, ventes et proformas attribuées au créateur, encaissements au caissier ; liens vers les opérations. Rapports des marchandises vendues, ventes, proformas, règlements, avoirs et mouvements de caisse, recherche et pagination, export Excel, aperçu imprimable (PDF via le dialogue d’impression du navigateur).
 - Vérifications des droits et dépôts côté serveur, prix d'achat et marge protégés. Les états de paiement et la dette actuelle peuvent évoluer après la date de vente ; la caisse est calculée par date réelle du mouvement.
 - Migration 0015 additive, sans effacer ni recalculer les anciennes ventes. Vérifier les chiffres du jour, d’hier et par vendeur, les dettes, le stock, puis les exports et l’affichage mobile.
+
+## P12 — Personnalisation, sauvegardes et préparation production (à valider)
+
+- Paramètres **Entreprise / Documents et impression / Sauvegardes** : logo, nom, coordonnées, NIF et RCCM facultatifs, en-tête importé PNG/JPEG (horizontal, 2 Mo maximum), texte de pied de page, écritures standard ou grandes, aperçu modèle.
+- Format A4/A5 portrait par défaut et choix modifiable dans chaque aperçu. Les documents continuent à afficher les références, les données métier et l’utilisateur connecté qui imprime. Pour un rapport large comportant de nombreuses colonnes, privilégier A4. Les documents réimprimés utilisent la personnalisation actuelle.
+- Migration 0016 additive ; les paramètres précédents restent valides et les documents n’altèrent pas les stocks/caisses.
+- Sauvegarde PostgreSQL custom automatique toutes les 24 h pendant que Docker fonctionne, première sauvegarde au démarrage après les migrations. Archivage et téléchargement propriétaire, déclenchement manuel depuis les paramètres, journal d’audit. Au plus 60 copies et environ 30 jours de conservation. Les archives sont dans le volume local privé `backup_data`, hors Git ; téléchargez régulièrement une copie vers un support séparé. Les sauvegardes ne sont pas chiffrées au niveau du fichier : protégez les volumes, les téléchargements et le poste.
+- Restauration sûre vers une nouvelle base PostgreSQL, jamais par écrasement de la base opérationnelle. Procédure ci-dessous. Conserver séparément la clé `DJANGO_SECRET_KEY` et les secrets PostgreSQL dans un emplacement sûr ; ils ne sont pas inclus dans les archives.
+- PWA installable via le navigateur avec une adresse HTTPS ou localhost et le build de production. Pas de cache des données commerciales ni de file de transactions hors connexion : les ventes, crédits et mouvements exigent une connexion au serveur.
+- Préparation du déploiement WSGI Gunicorn + Nginx et assets Vite compilés, cookie sécurisé et contrôle des origines HTTPS. Les API commerciales ne sont pas mises en cache. Le déploiement public doit être validé sur l'infrastructure cible.
 
 ### Socle P01 conservé
 
@@ -116,7 +126,7 @@ Prérequis : Git, Python et Docker Desktop démarré.
 git clone https://github.com/hamapixel/emostock.git
 cd emostock
 git fetch origin
-git switch --track origin/feature/p11-dashboard-reports
+git switch --track origin/feature/p12-documents-backups
 if (!(Test-Path .env)) {
     Copy-Item .env.example .env
     $secret = python -c "import secrets; print(secrets.token_urlsafe(64))"
@@ -135,11 +145,11 @@ Pour actualiser une branche déjà récupérée sans écraser vos modifications 
 ```powershell
 git status --short
 git fetch origin
-git switch feature/p11-dashboard-reports
-git pull --ff-only origin feature/p11-dashboard-reports
+git switch feature/p12-documents-backups
+git pull --ff-only origin feature/p12-documents-backups
 docker compose up -d --build
 git rev-parse HEAD
-git rev-parse origin/feature/p11-dashboard-reports
+git rev-parse origin/feature/p12-documents-backups
 ```
 
 Les deux derniers SHA doivent être identiques si aucune modification locale n'est en attente. Les données PostgreSQL sont conservées dans le volume `pgdata`. Ne pas exécuter `docker compose down -v` sauf pour effacer volontairement la base.
@@ -152,7 +162,62 @@ docker compose exec backend python manage.py test core
 docker compose exec frontend npm run build
 ```
 
-La composition est un environnement de **développement local**, exposé sur 127.0.0.1. Le déploiement public nécessitera un serveur WSGI, un proxy HTTPS ainsi que les sauvegardes et la configuration de production prévues en P12. Ne pas déployer le serveur de développement Django/Vite sur Internet.
+La composition par défaut est un environnement de **développement local**, exposé sur 127.0.0.1. Ne pas exposer Django runserver ni Vite sur Internet.
+
+## Sauvegardes et restauration (Windows PowerShell)
+
+1. Ouvrir **Paramètres → Sauvegardes** après le démarrage de Docker. Attendre la première copie, ou demander une sauvegarde manuelle. La copie est effectuée par le service `backup` ; actualisation toutes les cinq secondes. Une demande dans la minute suivant une copie réussie est ignorée par le service pour éviter les doublons.
+2. Télécharger régulièrement une archive `emostock-AAAAMMJJTHHMMSSZ.dump` et la copier sur un support physique séparé ou un stockage privé chiffré. Ne pas publier d’archive, de clé secrète ni de fichier .env. L'arrêt du PC ou de Docker interrompt les sauvegardes planifiées.
+3. Vérifier les journaux si la sauvegarde échoue :
+
+```powershell
+docker compose ps
+docker compose logs --tail 80 backup
+```
+
+**Restaurer une copie vers une NOUVELLE base** (pas de suppression de la base actuelle). Effectuer cette opération sur le serveur en tant que propriétaire, uniquement à partir d'une archive EMOSTOCK de confiance. Choisir un nom libre, par exemple `emostock_restauree`. Ne jamais importer une archive tierce non vérifiée. Si la copie a été téléchargée sur un support externe, recopier d'abord le fichier dans le volume via `docker compose cp` (adapter le vrai nom).
+
+```powershell
+docker compose exec backup ls -lt /backups
+# Exemple : remplacer par le vrai nom de l'archive :
+docker compose exec backup sh /ops/backup.sh restore emostock-20261225T150000Z.dump emostock_restauree
+```
+
+La commande échoue si le nom de la base cible existe, si c’est la base active ou si l’archive est invalide ; elle ne touche pas la base actuelle. Après succès, contrôler le contenu dans la nouvelle base avant toute bascule. Les sessions de la base restaurée sont invalidées. Si l’archive est antérieure à P12, les migrations seront exécutées au démarrage.
+
+Pour basculer volontairement :
+
+```powershell
+docker compose stop frontend backend backup
+notepad .env
+# Modifier uniquement POSTGRES_DB=emostock_restauree
+# Conserver DJANGO_SECRET_KEY, POSTGRES_USER et POSTGRES_PASSWORD d’origine.
+docker compose up -d --build --wait
+```
+
+L'ancienne base reste dans le même volume PostgreSQL : remettre l'ancien POSTGRES_DB pour revenir à celle-ci. Ne jamais exécuter `docker compose down -v` (cela efface les bases et les copies locales).
+
+## Préparation à la production
+
+Le fichier autonome `compose.production.yaml` utilise PostgreSQL, Gunicorn, Nginx et le service de sauvegarde. Il ne publie que le port HTTP de Nginx sur **127.0.0.1**, prévu derrière un proxy HTTPS de confiance installé sur le même serveur. Sur un VPS, le proxy doit terminer TLS, préserver le Host public, et transmettre vers ce port local. Ne pas publier directement le conteneur backend. La passerelle Nginx interne écrase le protocole transmis avec HTTPS ; ne pas l'exposer directement en HTTP sur Internet.
+
+Dans .env, ajouter avec le domaine réel :
+
+```dotenv
+DJANGO_PROD_ALLOWED_HOSTS=emostock.exemple.ml,backend
+DJANGO_PROD_CSRF_ORIGINS=https://emostock.exemple.ml
+APP_PORT=8085
+```
+
+Utiliser un nom de domaine réellement contrôlé, HTTPS valide et une clé Django robuste générée à l'installation. Sur un serveur distinct, préparer la configuration et démarrer :
+
+```bash
+docker compose -f compose.production.yaml up -d --build --wait
+docker compose -f compose.production.yaml ps
+docker compose -f compose.production.yaml logs --tail 80 backup
+```
+
+Le fichier de production est distinct du développement ; ne pas lancer les deux configurations simultanément sur les mêmes ports/volumes. Pour convertir une installation existante, sauvegarder puis arrêter les services de développement avant de démarrer la composition de production. Vérifier la connexion propriétaire, permissions, ventes, caisse, pièces jointes, impression, sauvegarde/restauration d'essai et comportement HTTPS sur le vrai serveur. Aucune publication publique n’est effectuée automatiquement. Les commandes de gestion sur le serveur de production doivent inclure `-f compose.production.yaml`.
 
 ### Récupération 2FA (administration serveur uniquement)
 
@@ -164,7 +229,7 @@ docker compose exec backend python manage.py reset_owner_2fa NOM_UTILISATEUR
 
 Cette opération exige une confirmation et invalide les sessions pour réinscrire le propriétaire. Ne jamais partager la clé TOTP, les codes de secours, la base de données ou le fichier .env. La clé de chiffrement de la 2FA est dérivée de DJANGO_SECRET_KEY : la conserver avec les sauvegardes.
 
-## Vérifications de P01 à P11
+## Vérifications de P01 à P12
 
 - Django check, migrations et tests unitaires de connexion, CSRF, blocage, TOTP, codes de secours, permissions et personnalisation.
 - TypeScript et build Vite.

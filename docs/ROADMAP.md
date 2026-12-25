@@ -18,8 +18,8 @@
 | P08 (validée) | Devis/proformas plein écran, saisie multiligne et raccourcis, transformation unique en vente |
 | P09 (validée) | Règlements ultérieurs, détail des dettes par facture, reçus |
 | P10 (validée) | Retours complets/partiels, état, remboursements, avoirs |
-| P11 (à valider) | Tableau de bord réel, historique vendeur, valorisation indicative, marge brute, rapports imprimables/PDF et Excel, alertes |
-| P12 | Personnalisation documentaire complète, PWA, sauvegardes, tests, production |
+| P11 (validée) | Tableau de bord réel, historique vendeur, valorisation indicative, marge brute, rapports imprimables/PDF et Excel, alertes |
+| P12 (à valider) | Personnalisation documentaire, A4/A5, PWA en ligne, sauvegardes PostgreSQL, restauration non destructive, configuration de production |
 
 ## Règles de recette métier
 - Proforma ou commande sans mouvement de stock ; réception validée augmente une fois le stock ; vente validée le réduit une seule fois.
@@ -28,3 +28,5 @@
 - Propriétaire : ventes, montants encaissés, crédits payés, proformas, factures payées/partielles/impayées, retours et caisses par vendeur, aujourd'hui/hier/avant-hier/période, recherche, détails.
 - Retour : quantité cumulée limitée à la vente, bon état disponible, défectueux non vendable ; réduction de dette/remboursement et avoir.
 - Tests à chaque phase, validation du propriétaire avant fusion.
+
+- Recette P12 : importer un en-tête, vérifier l’aperçu A4/A5 sur desktop/mobile, imprimer un modèle et une vraie facture, télécharger une sauvegarde, restaurer une copie vers une nouvelle base et vérifier les données avant bascule. Tester également le serveur HTTPS de production avant accès public.

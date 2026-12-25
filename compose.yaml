@@ -23,6 +23,9 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-emostock}
       POSTGRES_USER: ${POSTGRES_USER:-emostock}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - backup_data:/backups:ro
+      - backup_control:/backup-control
     depends_on:
       db:
         condition: service_healthy
@@ -40,5 +43,24 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+  backup:
+    image: postgres:17-alpine
+    entrypoint: ["/bin/sh", "/ops/backup.sh", "schedule"]
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: ${POSTGRES_DB:-emostock}
+      POSTGRES_USER: ${POSTGRES_USER:-emostock}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+    volumes:
+      - ./ops:/ops:ro
+      - backup_data:/backups
+      - backup_control:/backup-control
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
 volumes:
   pgdata:
+  backup_control:
+  backup_data:
