@@ -52,7 +52,9 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 
 ## P07 — Point de vente et factures (à valider)
 
-- POS responsive : catalogue paginé, recherche instantanée, lecteur de codes-barres clavier (Entrée), panier multiligne, conditionnements, stock disponible, nouveaux clients et produits sans quitter le POS. Le nouveau produit a un stock nul jusqu’à une entrée validée.
+- Depuis Ventes > Nouvelle vente, le POS occupe tout l’écran sans sidebar, avec retour vers l’historique. Les autres écrans conservent la navigation habituelle. Saisie des articles en tableau horizontal sur ordinateur, cartes sur téléphone, recherche paginée et instantanée par nom/référence/code-barres, conditionnements, stock disponible, nouveaux clients et produits sans quitter le POS. Le nouveau produit a un stock nul jusqu’à une entrée validée.
+- Raccourcis du POS : F2 recherche, F3 nouvelle ligne distincte, F4 client, F6 paiement, F8 nouveau produit (si autorisé), F9 validation, flèches/Entrée dans les résultats, Tab entre les champs, Échap pour fermer une recherche ou une fenêtre. Les boutons restent disponibles sur mobile ; certains navigateurs/claviers peuvent intercepter une touche de fonction.
+- Encaissement visible à droite sur grand écran ; total et validation fixés en bas sur mobile. Confirmation avant de quitter ou vider un panier ; alerte native avant rechargement/fermeture de page avec saisie non enregistrée.
 - Prix FCFA et quantités en unités/conditionnements ; montants arrondis par ligne. Conversion exacte sur la facture (100 PCS = 1 carton), sans décomposition. Si la conversion rend le prix unitaire FCFA non entier, l’unité d’origine est conservée pour préserver le montant.
 - Caisse journalière requise, y compris pour une vente à crédit. Tout / Moitié / Autre / Crédit ; espèces, Mobile Money, virement, chèque ou autre. La monnaie rendue est calculée à l’écran mais seul le montant net encaissé alimente la caisse.
 - Facture, sortie de stock et règlement initial forment une seule transaction ; contrôle du stock réel, droits par vendeur et dépôt, clé idempotente. Pas de crédit anonyme ni de paiement supérieur au total.
