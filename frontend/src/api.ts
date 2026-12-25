@@ -6,9 +6,11 @@ function csrf(){return document.cookie.split('; ').find(c=>c.startsWith('csrftok
 export async function api<T>(path:string, data?:Record<string,unknown>|FormData):Promise<T>{
   const headers:Record<string,string>={Accept:'application/json'};
   if(data!==undefined){headers['X-CSRFToken']=decodeURIComponent(csrf());if(!(data instanceof FormData)) headers['Content-Type']='application/json'}
-  const resp=await fetch('/api'+path,{method:data===undefined?'GET':'POST',credentials:'same-origin',headers,body:data===undefined?undefined:data instanceof FormData?data:JSON.stringify(data)});
+  let resp:Response;
+  try{resp=await fetch('/api'+path,{method:data===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers,body:data===undefined?undefined:data instanceof FormData?data:JSON.stringify(data)});}
+  catch{window.dispatchEvent(new Event('emostock-network-error'));throw new Error(data===undefined?'Connexion au serveur indisponible.':'Confirmation non reçue. Vérifiez l’historique avant de réessayer.')}
   let payload:any;
-  try{payload=await resp.json()}catch{throw new Error('Le serveur est momentanément indisponible.')}
+  try{payload=await resp.json()}catch{window.dispatchEvent(new Event('emostock-network-error'));throw new Error(data===undefined?'Le serveur est momentanément indisponible.':'Confirmation non reçue. Vérifiez l’historique avant de réessayer.')}
   if(!resp.ok)throw new Error(payload.detail||'Une erreur est survenue.');
   return payload as T;
 }

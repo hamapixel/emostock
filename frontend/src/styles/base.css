@@ -790,3 +790,29 @@ label {
     transition: none!important
   }
 }
+
+@media screen and (max-width: 760px) {
+  .topbar { min-height: 60px; padding: 7px 10px; gap: 6px; }
+  .topbar > .icon-button { width: 40px; height: 44px; }
+  .header-actions { gap: 5px; flex-shrink: 0; }
+  .account-button { min-height: 44px; min-width: 44px; justify-content: center; }
+  .top-company { min-width: 0; flex: 1; }
+  .theme-switch button { width: 30px; height: 36px; }
+  .topbar .dropdown { max-width: calc(100vw - 20px); }
+  .content { padding: 15px 12px calc(18px + env(safe-area-inset-bottom,0px)); }
+  .panel { padding: 16px; border-radius: 15px; }
+  .employee-list-panel { padding: 0; }
+  .panel-heading { margin-bottom: 15px; min-width: 0; align-items: flex-start; }
+  .panel-heading > div { min-width: 0; overflow-wrap: anywhere; }
+  .page-heading h1 { font-size: clamp(1.35rem, 5.5vw, 1.72rem); }
+  .page-heading p { font-size: .86rem; line-height: 1.45; }
+  .input-wrap { min-width: 0; }
+  .input-wrap input, .input-wrap select, input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px; max-width: 100%; }
+  .modal-backdrop { padding: 10px; align-items: end; }
+  .modal { max-height: calc(100dvh - 20px); padding: 17px; border-radius: 17px; overscroll-behavior: contain; }
+  .sidebar { padding-bottom: env(safe-area-inset-bottom,0px); }
+}
+@media screen and (max-width: 350px) {
+  .header-actions { gap: 3px; }
+  .topbar .top-company { display: none; }
+}

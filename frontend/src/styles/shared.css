@@ -1125,3 +1125,90 @@
     min-height: 0
   }
 }
+
+/* Mobile: same commercial information, purpose-built cards and touch controls. */
+@media screen and (max-width: 760px) {
+  .content > *, .panel, .employee-list-panel, .employee-stat { min-width: 0; }
+  .content { overflow-x: clip; }
+  .page-heading { align-items: stretch; gap: 12px; }
+  .page-heading > div:first-child { flex: 1 1 100%; min-width: 0; }
+  .page-heading > .primary, .page-heading > .secondary { flex: 1 1 auto; }
+  .page-heading h1 { overflow-wrap: anywhere; }
+  .page-heading :is(.stock-actions,.catalog-buttons,.cash-actions,.sale-detail-actions,.dash-actions) {
+    width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px;
+  }
+  .page-heading :is(.stock-actions,.catalog-buttons,.cash-actions,.sale-detail-actions,.dash-actions) > button {
+    width: 100%; min-width: 0; min-height: 44px; padding: 10px 8px; font-size: .84rem;
+  }
+  .page-heading :is(.stock-actions,.catalog-buttons,.cash-actions,.sale-detail-actions,.dash-actions) > button:only-child,
+  .page-heading .catalog-buttons > .primary { grid-column: 1/-1; }
+  .catalog-tabs {
+    display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 5px; padding: 4px; border: 1px solid var(--border);
+    border-radius: 13px; background: var(--panel); overflow: visible;
+  }
+  .catalog-tabs:has(>button:nth-child(2):last-child) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .catalog-tabs:has(>button:nth-child(4)) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .catalog-tabs:has(>button:nth-child(4)) > button:last-child:nth-child(odd) { grid-column: 1/-1; }
+  .catalog-tabs > button {
+    min-width: 0; min-height: 54px; flex: none; flex-direction: column;
+    justify-content: center; text-align: center; gap: 5px; padding: 8px 5px;
+    font-size: .76rem; line-height: 1.25; border: 1px solid transparent;
+    border-radius: 8px; white-space: normal; overflow-wrap: anywhere;
+  }
+  .catalog-tabs:has(>button:nth-child(4)) > button { flex-direction: row; min-height: 44px; }
+  .catalog-tabs > button svg { flex: 0 0 17px; width: 17px; height: 17px; }
+  .catalog-tabs > button.active { background: var(--soft); border-color: var(--border); color: var(--accent); }
+  .employee-stats { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-bottom: 16px; }
+  .employee-stats > .employee-stat:last-child:nth-child(odd) { grid-column: 1/-1; }
+  .employee-stat, .employee-stats .employee-stat {
+    display: flex; align-items: center; gap: 9px; padding: 12px; border-radius: 13px;
+  }
+  .employee-stat > div { min-width: 0; }
+  .employee-stats .employee-stat strong { font-size: clamp(1rem, 4vw, 1.32rem); overflow-wrap: anywhere; }
+  .employee-stats .employee-stat small { display: block; font-size: .75rem; line-height: 1.35; }
+  .employee-stat .feature-icon { flex: 0 0 34px; width: 34px; height: 34px; }
+  .employee-stat .feature-icon svg { width: 19px; height: 19px; }
+  .employee-toolbar { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 12px; gap: 8px; }
+  .employee-toolbar > * { min-width: 0; }
+  .employee-toolbar > .employee-search { grid-column: 1/-1; width: 100%; }
+  .employee-toolbar > button.primary { grid-column: 1/-1; min-width: 0; min-height: 44px; }
+  .employee-toolbar .page-size { grid-column: auto; }
+  .employee-toolbar .filter-select { min-height: 44px; width: 100%; font-size: .88rem; }
+  .employee-cards { grid-template-columns: minmax(0,1fr); padding: 12px; gap: 10px; background: var(--bg); }
+  .employee-card { background: var(--panel); border-radius: 13px; padding: 13px; box-shadow: 0 2px 4px #142d2010; min-width: 0; }
+  .employee-card .employee-identity { flex-wrap: nowrap; }
+  .employee-card .employee-identity strong { font-size: .98rem; line-height: 1.35; }
+  .employee-card :is(.employee-badge,.stock-badge) { white-space: normal; max-width: 100%; }
+  .stock-card { gap: 0; }
+  .stock-card-field { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0,1.15fr); gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: .88rem; }
+  .stock-card-field > small { font-size: .77rem; line-height: 1.4; }
+  .stock-card-field > div { text-align: right; overflow-wrap: anywhere; }
+  .stock-card-field:first-child { display: block; padding: 0 0 12px; font-weight: 700; }
+  .stock-card-field:first-child > div { text-align: left; }
+  .stock-card-field:last-child { border-bottom: 0; padding-bottom: 0; }
+  .stock-card-field.card-field-actions { display: block; padding-top: 12px; }
+  .card-field-actions > div { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  .card-field-actions > div > button.secondary { flex: 1 1 auto; }
+  .card-field-actions .employee-actions { width: 100%; }
+  .employee-card .employee-actions > .compact, .employee-card .stock-row-actions > .compact, .card-field-actions .compact { min-height: 44px; padding: 8px 10px; }
+  .employee-card :is(.icon-button,.employee-actions .icon-button) { width: 44px; height: 44px; }
+  .pagination { gap: 8px; padding: 12px; }
+  .pagination > div { margin-left: auto; }
+  .pagination button { min-width: 44px; min-height: 44px; }
+  .profile-meta { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .stock-info .profile-meta { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .profile-meta strong { overflow-wrap: anywhere; }
+  .modal-actions, .form-actions { gap: 8px; }
+  .modal-actions > button, .form-actions > button { min-width: 0; min-height: 44px; flex: 1 1 130px; }
+  .purchase-date-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; padding: 12px; }
+  .purchase-date-filters label { min-width: 0; display: grid; }
+  .purchase-date-filters input { width: 100%; min-width: 0; }
+}
+@media screen and (max-width: 360px) {
+  .employee-stat, .employee-stats .employee-stat { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .employee-stat .feature-icon { flex-basis: auto; }
+  .employee-toolbar > .page-size { grid-column: 1/-1; }
+  .stock-card-field { grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); gap: 6px; }
+  .stock-info .profile-meta { grid-template-columns: minmax(0,1fr); }
+}

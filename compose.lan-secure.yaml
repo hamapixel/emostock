@@ -1,0 +1,24 @@
+# Combine with compose.production.yaml (Docker Compose 2.24+).
+# HTTPS only, with a locally generated CA; the frontend/backend/DB stay private.
+services:
+  frontend:
+    ports: !reset []
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      LAN_IP: ${LAN_IP:?Renseigner LAN_IP avec l'adresse IPv4 du PC}
+      LAN_HTTPS_PORT: ${LAN_HTTPS_PORT:-8443}
+    ports:
+      - "127.0.0.1:${LAN_HTTPS_PORT:-8443}:${LAN_HTTPS_PORT:-8443}"
+      - "${LAN_IP:?Renseigner LAN_IP}:${LAN_HTTPS_PORT:-8443}:${LAN_HTTPS_PORT:-8443}"
+    volumes:
+      - ./ops/Caddyfile.lan:/etc/caddy/Caddyfile:ro
+      - lan_tls_data:/data
+      - lan_tls_config:/config
+    depends_on:
+      frontend:
+        condition: service_started
+volumes:
+  lan_tls_data:
+  lan_tls_config:

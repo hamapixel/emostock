@@ -69,3 +69,9 @@
   white-space: nowrap;
   max-width: none
 }
+
+@media screen and (max-width: 760px) {
+  .stock-ref { white-space: normal; overflow-wrap: anywhere; }
+  .stock-line { gap: 8px; padding: 10px; }
+  .stock-line > .icon-button { width: 36px; height: 44px; }
+}

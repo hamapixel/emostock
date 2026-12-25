@@ -120,3 +120,9 @@
     width: 44px
   }
 }
+
+@media screen and (max-width: 760px) {
+  .employee-profile h2 { overflow-wrap: anywhere; }
+  .employee-profile .employee-avatar { flex-shrink: 0; }
+  .employee-edit-form { min-width: 0; }
+}

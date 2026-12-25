@@ -1,3 +1,4 @@
+import ResponsiveTable from './components/ResponsiveTable';
 import './styles/dashboard.css';
 import {useEffect,useState,type ReactNode} from 'react';
 import {ArrowRight,BarChart3,Boxes,CalendarDays,ChevronLeft,ChevronRight,CreditCard,Download,Eye,FileText,LoaderCircle,Package,Printer,ReceiptText,RefreshCw,Search,ShoppingCart,TrendingUp,Users,Wallet,AlertTriangle,RotateCcw,Warehouse} from 'lucide-react';
@@ -30,7 +31,7 @@ function KPI({label,value,sub,icon,tone}:{label:string;value:string;sub?:ReactNo
  return <section className={'panel dash-kpi '+(tone||'')}><div className="dash-kpi-top"><span>{label}</span><span className="dash-kpi-icon">{icon}</span></div><strong className="dash-kpi-value">{value}</strong>{sub&&<small>{sub}</small>}</section>
 }
 function ReportTable({headers,rows}:{headers:string[];rows:{key:string|number;cells:ReactNode[]}[]}){
- return rows.length?<><div className="employee-table-wrap report-table-wrap"><table className="employee-table report-table"><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.key}>{r.cells.map((c,i)=><td key={i}>{c}</td>)}</tr>)}</tbody></table></div><div className="employee-cards">{rows.map(r=><article className="employee-card stock-card" key={r.key}>{r.cells.map((c,i)=><div className="stock-card-field" key={i}>{i>0&&<small>{headers[i]}</small>}<div>{c}</div></div>)}</article>)}</div></>:<div className="empty"><Package size={28}/><strong>Aucun résultat pour cette période</strong></div>
+ return rows.length?<ResponsiveTable headers={headers} rows={rows} report/>:<div className="empty"><Package size={28}/><strong>Aucun résultat pour cette période</strong></div>
 }
 function Pagination({data,onPage}:{data:Meta;onPage:(p:number)=>void}){return <div className="pagination"><span>{data.total} résultat{data.total!==1?'s':''} · Page {data.page}/{data.pages}</span><div><button className="secondary compact" disabled={data.page<=1} onClick={()=>onPage(data.page-1)} aria-label="Page précédente"><ChevronLeft size={17}/></button><button className="secondary compact" disabled={data.page>=data.pages} onClick={()=>onPage(data.page+1)} aria-label="Page suivante"><ChevronRight size={17}/></button></div></div>}
 function Chart({data,showSales,showCash}:{data:Data['trend'];showSales:boolean;showCash:boolean}){

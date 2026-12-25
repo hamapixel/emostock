@@ -115,3 +115,9 @@
     font-size: .8rem
   }
 }
+
+@media screen and (max-width: 760px) {
+  .personal-profile-identity { gap: 10px; min-width: 0; }
+  .personal-profile-identity > div { min-width: 0; overflow-wrap: anywhere; }
+  .personal-password-fields .icon-button { min-width: 44px; min-height: 44px; }
+}

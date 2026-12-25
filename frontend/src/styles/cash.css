@@ -141,3 +141,11 @@
     grid-template-columns: repeat(2,minmax(0,1fr))
   }
 }
+
+@media screen and (max-width: 760px) {
+  .cash-stats .employee-stat strong { font-size: clamp(1rem,4.2vw,1.32rem); overflow-wrap: anywhere; }
+  .cash-stats .employee-stat { min-width: 0; }
+  .cash-actions > button { min-width: 0; }
+  .cash-categories { padding: 12px; gap: 10px; }
+  .cash-journal-link > button { width: 100%; }
+}

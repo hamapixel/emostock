@@ -108,7 +108,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Restauration sûre vers une nouvelle base PostgreSQL, jamais par écrasement de la base opérationnelle. Procédure ci-dessous. Conserver séparément la clé `DJANGO_SECRET_KEY` et les secrets PostgreSQL dans un emplacement sûr ; ils ne sont pas inclus dans les archives.
 - Styles communs et styles par module séparés dans `frontend/src/styles/` ; les écrans React et leurs CSS spécifiques sont chargés à la demande. Docker local sert le build Vite optimisé plutôt que le serveur de développement.
 - Accès réseau local optionnel avec `compose.lan.yaml` : téléphone ou autre PC sur le même réseau privé, données partagées sur le PC hôte, sans ouvrir PostgreSQL ni Django directement.
-- PWA installable via le navigateur avec une adresse HTTPS ou localhost et le build de production. Pas de cache des données commerciales ni de file de transactions hors connexion : les ventes, crédits et mouvements exigent une connexion au serveur.
+- PWA installable via le navigateur avec HTTPS de confiance ou localhost : fichiers statiques versionnés, écran de secours hors connexion, état de connexion, bouton d’installation selon le navigateur et mise à jour non forcée. Pas de cache des données commerciales ni de file de transactions hors serveur : les ventes, crédits et mouvements exigent une connexion au serveur.
 - Préparation du déploiement WSGI Gunicorn + Nginx et assets Vite compilés, cookie sécurisé et contrôle des origines HTTPS. Les API commerciales ne sont pas mises en cache. Le déploiement public doit être validé sur l'infrastructure cible.
 
 ### Socle P01 conservé
@@ -181,12 +181,40 @@ Si l'adresse du PC change, actualiser `LAN_IP` et relancer la composition. Pour 
 
 HTTP sur le réseau local convient à une validation sur un réseau privé isolé ; les identifiants et les données ne sont pas chiffrés en transit. Pour l'utilisation commerciale depuis plusieurs appareils, configurer HTTPS avec un certificat de confiance. L'installation PWA et son service worker requièrent un contexte sécurisé (HTTPS ou localhost). En cas d'arrêt du serveur ou de perte du Wi-Fi, les écritures ne peuvent pas être enregistrées ; aucune synchronisation hors serveur n'est encore fournie. Ne pas rediriger le port 8085 depuis Internet.
 
+## Réseau local sécurisé et PWA (Windows / Android / iOS)
+
+Le mode HTTP précédent reste limité à la recette sur un réseau privé de confiance. Pour une installation réelle, utiliser la composition de production avec le proxy TLS local. Cette option nécessite Docker Compose 2.24+ et conserve les volumes existants. Sur Windows PowerShell, avec le véritable IPv4 du PC :
+
+```powershell
+$env:LAN_IP = "192.168.1.21"
+$env:LAN_HTTPS_PORT = "8443"
+$env:DJANGO_PROD_ALLOWED_HOSTS = "localhost,127.0.0.1,backend,$env:LAN_IP"
+$env:DJANGO_PROD_CSRF_ORIGINS = "https://localhost:8443,https://127.0.0.1:8443,https://${env:LAN_IP}:8443"
+docker compose -f compose.production.yaml -f compose.lan-secure.yaml up -d --build --wait --remove-orphans
+docker compose -f compose.production.yaml -f compose.lan-secure.yaml logs --tail 30 gateway
+```
+
+Caddy crée sa propre autorité locale dans le volume privé `lan_tls_data`. Les appareils ne la connaissent pas initialement : **ne pas ignorer les avertissements du navigateur**. Extraire uniquement le certificat public de cette autorité depuis Docker après la première création :
+
+```powershell
+docker compose -f compose.production.yaml -f compose.lan-secure.yaml cp gateway:/data/caddy/pki/authorities/local/root.crt "$env:TEMP\emostock-lan-root.crt"
+```
+
+Vérifier l’origine du certificat (il doit venir de votre propre conteneur). Sur le PC, importer ce certificat dans les autorités de confiance de votre compte Windows si vous acceptez de faire confiance à cette autorité locale : `certutil -user -addstore Root "$env:TEMP\emostock-lan-root.crt"`. Sur Android ou iOS, transférer **uniquement le certificat public** sur un appareil de confiance, puis l’importer comme autorité CA dans les réglages système ; sur iOS activer aussi sa confiance complète dans Réglages > Général > Informations > Réglages des certificats. Les menus exacts dépendent du système et certains appareils administrés bloquent les CA locales. Ne jamais partager les clés privées de Caddy ni installer une autorité obtenue auprès d’un tiers. Protéger le PC et ses volumes ; retirer cette autorité des appareils si le serveur est retiré ou compromis.
+
+Accéder ensuite à `https://localhost:8443` sur le PC ou `https://192.168.1.21:8443` sur le téléphone. Vérifier qu'aucun avertissement de certificat n'apparaît. Installer via le menu du compte si le navigateur propose l’installation, ou via « Ajouter à l’écran d’accueil » dans le navigateur. Autoriser TCP 8443 dans le pare-feu Windows uniquement sur réseau privé, sous-réseau local, si nécessaire ; aucune redirection Internet. Les ports du backend, de la base et du frontend HTTP ne sont pas publiés dans cette composition.
+
+Le service worker conserve uniquement du code JS/CSS public et une page statique de secours. Il ne conserve pas les clients, sessions, factures, stocks, sauvegardes ou paiements. Les mises à jour attendent la fermeture des anciens onglets pour ne pas interrompre le POS. En cas de perte du serveur, le bandeau de connexion s’affiche ; la vente n'est jamais rejouée automatiquement. Si une écriture a été envoyée et que sa réponse est perdue, vérifier l’historique avant toute nouvelle saisie. Internet coupé mais serveur accessible sur le Wi-Fi : toutes les opérations restent utilisables. Appareil réellement isolé du serveur : aucune écriture commerciale hors ligne n’est validée.
+
+Pour revenir au mode de recette HTTP, relancer la composition initiale (`docker compose -f compose.yaml -f compose.lan.yaml up -d --build --wait --remove-orphans`) sans supprimer les volumes. Les sessions HTTPS et HTTP restent distinctes.
+
 ## Tests
 
 ```powershell
 docker compose exec backend python manage.py check
 docker compose exec backend python manage.py test core
 docker compose exec frontend npm run build
+docker compose exec frontend npm run test:pwa
 ```
 
 La composition par défaut est un environnement de **développement local**, exposé sur 127.0.0.1. Ne pas exposer Django runserver ni Vite preview sur Internet.

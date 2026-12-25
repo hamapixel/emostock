@@ -253,3 +253,12 @@
     padding: 0 8px
   }
 }
+
+@media screen and (max-width: 760px) {
+  .catalog-buttons > button, .catalog-actions > button { min-width: 0; }
+  .lookup-row { min-width: 0; gap: 8px; }
+  .lookup-row .employee-identity { min-width: 0; flex: 1; }
+  .lookup-row > .icon-button { flex-shrink: 0; width: 44px; height: 44px; }
+  .bulk-quick-grid .input-wrap input, .bulk-quick-grid .input-wrap select { font-size: 16px; }
+  .product-detail-grid > div { min-width: 0; overflow-wrap: anywhere; }
+}

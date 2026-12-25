@@ -61,7 +61,7 @@ def pending(request):
 def manifest(request):
     b=brand()
     r=JsonResponse({"id":"/","name":b.app_name,"short_name":b.app_name[:24],"start_url":"/","scope":"/","display":"standalone","lang":"fr","theme_color":"#0b6b54","background_color":"#f2f6f4","icons":[{"src":f"/icon-{size}.png","sizes":f"{size}x{size}","type":"image/png","purpose":"any"} for size in (192,512)]},content_type="application/manifest+json")
-    r["Cache-Control"]="no-cache"
+    r["Cache-Control"]="private, no-store"
     return r
 
 @require_GET
