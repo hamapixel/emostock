@@ -70,3 +70,9 @@
 .purchase-date-filters label{display:flex;gap:6px;align-items:center;font-size:.83rem;color:var(--muted)}
 .purchase-date-filters input{min-width:0;color:var(--text)}
 @media(max-width:600px){.purchase-date-filters{gap:7px;padding:10px}.purchase-date-filters label{flex:1 1 135px}.purchase-date-filters input{width:100%}}
+
+.purchase-supplier-control{display:flex;align-items:stretch;gap:8px;min-width:0}
+.purchase-supplier-control>.stock-picker{flex:1;min-width:0}
+.purchase-supplier-control>button{flex-shrink:0;padding:9px 12px;white-space:nowrap}
+.purchase-modal-compact{max-width:540px;width:min(540px,100%)}
+@media(max-width:600px){.purchase-supplier-control>button{padding:8px 10px}.purchase-modal-compact .form-grid{grid-template-columns:1fr}}

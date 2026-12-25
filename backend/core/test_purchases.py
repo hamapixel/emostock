@@ -109,3 +109,14 @@ class PurchaseTests(TestCase):
         self.assertEqual(r.json()["document"]["id"],order["id"])
         self.assertTrue(order["reference"].startswith("BCF-"))
         self.assertEqual(self.client.get(f"/api/purchases/documents/{order['id']}/preview/").status_code,200)
+    def test_quick_supplier_and_optional_external_reference(self):
+        result=self.post("suppliers/",{"name":"Fournisseur express","phone":"70000000"})
+        self.assertEqual(result.status_code,201,result.content)
+        supplier=result.json()["supplier"]
+        d=self.post("documents/",{"kind":"receipt","request_key":str(uuid.uuid4()),"supplier_id":supplier["id"],"warehouse_id":self.w.pk,"lines":[{"product_id":self.p.pk,"quantity":"1","unit_price":"500"}]})
+        self.assertEqual(d.status_code,201,d.content)
+        document=d.json()["document"]
+        self.assertTrue(document["reference"].startswith("ACH-"))
+        self.assertEqual(document["supplier_reference"],"")
+        self.assertEqual(document["note"],"")
+        self.assertEqual(document["supplier"]["id"],supplier["id"])
