@@ -18,6 +18,11 @@ class Branding(models.Model):
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(id=1), name="branding_singleton")]
 
+class OwnerContact(models.Model):
+    # Owner's personal contact is separate from company branding and employee phone.
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="owner_contact")
+    phone = models.CharField(max_length=30, blank=True, default="")
+
 class OwnerSecurity(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     secret_encrypted = models.TextField()

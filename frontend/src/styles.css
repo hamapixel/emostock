@@ -268,3 +268,40 @@ body:has(>.document-preview-overlay)>#root{display:none!important}
 .settings-sections{display:grid;gap:15px}.settings-tabs{margin-bottom:18px}.settings-header-editor{display:grid;gap:10px;margin:16px 0 20px}.settings-header-editor>label{font-size:.86rem;font-weight:650}.settings-header-picture{border:1px dashed var(--border);border-radius:12px;background:var(--soft);min-height:132px;display:grid;place-items:center;padding:15px;overflow:hidden}.settings-header-picture>img{display:block;max-width:100%;max-height:165px;object-fit:contain;background:white}.settings-header-picture>div{display:grid;justify-items:center;gap:7px;color:var(--muted)}.settings-header-picture svg{color:var(--accent)}.settings-header-editor .dash-actions{justify-content:flex-start}.identity-form .filter-select,.identity-form textarea{width:100%;max-width:100%}.identity-form textarea{resize:vertical;border:1px solid var(--border);border-radius:9px;padding:12px;color:var(--text);background:var(--soft);font:inherit}.settings-backup-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-top:14px}.settings-backup-summary>div{display:grid;gap:6px;background:var(--soft);border:1px solid var(--border);border-radius:10px;padding:13px;min-width:0}.settings-backup-summary strong{overflow-wrap:anywhere}.settings-backup-list{display:grid}.settings-backup-row{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--border);min-width:0}.settings-backup-row>svg{color:var(--accent);flex-shrink:0}.settings-backup-row>div{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}.settings-backup-row>a{flex-shrink:0}
 @media(max-width:600px){.document-preview-toolbar{flex-wrap:wrap}.document-preview-actions{margin-left:auto}.document-preview-actions .filter-select{min-height:36px}.document-a5{padding:12px;min-height:0}.settings-backup-summary{grid-template-columns:1fr}.settings-backup-row{flex-wrap:wrap}.settings-backup-row>a{margin-left:auto}.settings-tabs button{padding:10px 8px;font-size:.78rem}.settings-header-editor .dash-actions{gap:6px}}
 @media print{.document-paper.document-a5,.document-paper.document-a4{width:100%!important;max-width:none!important;min-height:0!important;padding:0!important}.document-paper.document-a5{font-size:10.5px}.document-a5 .document-paper-header{gap:9px}.document-a5 .document-line-table th,.document-a5 .document-line-table td{padding:5px 4px}.document-paper.document-large-font{font-size:14px}.document-large-font .document-line-table{font-size:13px}.document-a5.document-large-font .document-line-table{font-size:11px}.document-paper-footer{display:grid;break-inside:avoid}.document-custom-header{break-inside:avoid}.document-print-attribution{flex-wrap:nowrap}}
+
+/* Independent application scroll areas. The sidebar header/footer and topbar stay visible. */
+.app-shell{height:100dvh;min-height:0;grid-template-rows:minmax(0,1fr);overflow:hidden}
+.sidebar{height:100%;min-height:0;position:relative;overflow:hidden}
+.sidebar-brand,.sidebar-bottom{flex-shrink:0}
+.sidebar nav{display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 1px 8px}
+.sidebar nav::-webkit-scrollbar,.content::-webkit-scrollbar{display:none}
+.sidebar nav button{flex-shrink:0;min-width:0}
+.sidebar-bottom{padding-top:10px;margin-top:0}
+.workspace{height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.topbar{position:relative;flex-shrink:0}
+.content{flex:1;min-height:0;width:100%;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:none}
+.account .dropdown{min-width:200px}
+.account .dropdown .text-button{display:flex;justify-content:flex-start;width:100%;text-align:left}
+.account-profile-page{display:grid;gap:16px;min-width:0}
+.account-profile-page>.page-heading{margin-bottom:0}
+.personal-profile-summary{display:grid;gap:22px;padding:22px}
+.personal-profile-identity{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}
+.personal-avatar{display:grid;place-items:center;flex-shrink:0;width:56px;height:56px;border-radius:14px;background:var(--soft);color:var(--accent);font-size:1.15rem;font-weight:750}
+.personal-profile-identity>div:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.personal-profile-identity p{font-size:.85rem;color:var(--muted)}
+.personal-profile-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.personal-profile-meta>div{display:flex;align-items:center;gap:10px;min-width:0}
+.personal-profile-meta>div>svg{color:var(--accent);flex-shrink:0}
+.personal-profile-meta>div>div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.personal-profile-meta strong{font-size:.87rem}
+.personal-profile-tabs{margin-bottom:0}
+.personal-profile-form{width:100%}
+.personal-profile-form input[readonly]{color:var(--muted)}
+.personal-password-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}
+.personal-password-fields>label{display:grid;gap:6px;font-size:.85rem;font-weight:650;min-width:0}
+.personal-password-fields>label:first-child{grid-column:1/-1;max-width:calc(50% - 8px);width:100%}
+.personal-password-fields .icon-button{width:34px;height:34px}
+@media(max-width:760px){.app-shell,.app-shell.collapsed{height:100dvh;min-height:0;overflow:hidden;display:block}.sidebar{position:fixed;height:100dvh}.app-shell:has(.sidebar.open) .content{overflow-y:hidden}.workspace{height:100%;min-height:0}.personal-profile-meta{grid-template-columns:1fr;gap:14px}.personal-profile-summary{padding:16px}.personal-password-fields{grid-template-columns:1fr}.personal-password-fields>label:first-child{max-width:none}.personal-profile-tabs button{padding:10px 8px;font-size:.8rem}}
+/* The sales workspace keeps its internal POS scrolling; on small screens its content can scroll. */
+.app-shell:has(.pos-workspace){height:100dvh;min-height:0;overflow:hidden}
+.app-shell:has(.pos-workspace)>.workspace>.content{min-height:0;overflow-y:auto}

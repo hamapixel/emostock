@@ -1,5 +1,5 @@
 #!/bin/sh
-# Dedicated PostgreSQL 17 client, one writer, immutable completed file names.
+# Dedicated PostgreSQL 17 client (LF line endings), one writer, immutable completed file names.
 set -eu
 umask 077
 export PGHOST="${POSTGRES_HOST:-db}" PGPORT="${POSTGRES_PORT:-5432}" PGUSER="$POSTGRES_USER" PGPASSWORD="$POSTGRES_PASSWORD"

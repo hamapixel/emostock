@@ -99,9 +99,11 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 
 ## P12 — Personnalisation, sauvegardes et préparation production (à valider)
 
+- Le menu de navigation défile indépendamment du contenu ; en-tête, pied de sidebar et topbar restent visibles. Le mode POS conserve son interface plein écran.
+- **Mon profil**, accessible depuis le menu du compte par tout utilisateur connecté : nom, prénom, email facultatif, téléphone, identifiant/rôle en lecture seule, date de connexion et état de la 2FA. Changement de mot de passe avec ancien mot de passe, confirmation, validations Django, limitation des tentatives, audit et invalidation des autres sessions. Les réglages de sécurité et droits administratifs ne sont pas modifiables via ce profil.
 - Paramètres **Entreprise / Documents et impression / Sauvegardes** : logo, nom, coordonnées, NIF et RCCM facultatifs, en-tête importé PNG/JPEG (horizontal, 2 Mo maximum), texte de pied de page, écritures standard ou grandes, aperçu modèle.
 - Format A4/A5 portrait par défaut et choix modifiable dans chaque aperçu. Les documents continuent à afficher les références, les données métier et l’utilisateur connecté qui imprime. Pour un rapport large comportant de nombreuses colonnes, privilégier A4. Les documents réimprimés utilisent la personnalisation actuelle.
-- Migration 0016 additive ; les paramètres précédents restent valides et les documents n’altèrent pas les stocks/caisses.
+- Migrations 0016 et 0017 additives ; les paramètres précédents restent valides et les documents n’altèrent pas les stocks/caisses.
 - Sauvegarde PostgreSQL custom automatique toutes les 24 h pendant que Docker fonctionne, première sauvegarde au démarrage après les migrations. Archivage et téléchargement propriétaire, déclenchement manuel depuis les paramètres, journal d’audit. Au plus 60 copies et environ 30 jours de conservation. Les archives sont dans le volume local privé `backup_data`, hors Git ; téléchargez régulièrement une copie vers un support séparé. Les sauvegardes ne sont pas chiffrées au niveau du fichier : protégez les volumes, les téléchargements et le poste.
 - Restauration sûre vers une nouvelle base PostgreSQL, jamais par écrasement de la base opérationnelle. Procédure ci-dessous. Conserver séparément la clé `DJANGO_SECRET_KEY` et les secrets PostgreSQL dans un emplacement sûr ; ils ne sont pas inclus dans les archives.
 - PWA installable via le navigateur avec une adresse HTTPS ou localhost et le build de production. Pas de cache des données commerciales ni de file de transactions hors connexion : les ventes, crédits et mouvements exigent une connexion au serveur.
@@ -174,6 +176,8 @@ La composition par défaut est un environnement de **développement local**, exp
 docker compose ps
 docker compose logs --tail 80 backup
 ```
+
+Si une ancienne copie du script sous Windows a des fins de ligne CRLF, le message `set: line 3: illegal option` apparaît. Mettre Git à jour : `.gitattributes` impose LF sur les scripts shell. Redémarrer ensuite le service : `docker compose restart backup`. Vérifier avec `git ls-files --eol ops/backup.sh` (attendu : `i/lf w/lf`).
 
 **Restaurer une copie vers une NOUVELLE base** (pas de suppression de la base actuelle). Effectuer cette opération sur le serveur en tant que propriétaire, uniquement à partir d'une archive EMOSTOCK de confiance. Choisir un nom libre, par exemple `emostock_restauree`. Ne jamais importer une archive tierce non vérifiée. Si la copie a été téléchargée sur un support externe, recopier d'abord le fichier dans le volume via `docker compose cp` (adapter le vrai nom).
 

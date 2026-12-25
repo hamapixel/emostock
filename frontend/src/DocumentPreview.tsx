@@ -13,6 +13,7 @@ export default function DocumentPreview({onClose,branding,title,reference,printe
  const customHeader=!!headerUrl&&failedHeader!==headerUrl;
  const [printedAt,setPrintedAt]=useState(()=>new Date().toISOString()),[loadedLogo,setLoadedLogo]=useState<string|null>(null),[failedLogo,setFailedLogo]=useState<string|null>(null);
  const closeRef=useRef<HTMLButtonElement>(null),dialogRef=useRef<HTMLDivElement>(null),closeHandler=useRef(onClose);
+ const initialContent=useRef({node:document.querySelector<HTMLElement>(".content"),top:document.querySelector<HTMLElement>(".content")?.scrollTop||0});
  const initialScroll=useRef({x:window.scrollX,y:window.scrollY}),initialFocus=useRef(document.activeElement instanceof HTMLElement?document.activeElement:null);
  closeHandler.current=onClose;
  useEffect(()=>{
@@ -28,7 +29,7 @@ export default function DocumentPreview({onClose,branding,title,reference,printe
    }
   }
   document.addEventListener('keydown',keydown);
-  return()=>{document.removeEventListener('keydown',keydown);document.body.style.overflow=previousOverflow;requestAnimationFrame(()=>{if(!document.querySelector('.document-preview-overlay')){window.scrollTo(initialScroll.current.x,initialScroll.current.y);initialFocus.current?.focus({preventScroll:true})}})};
+  return()=>{document.removeEventListener('keydown',keydown);document.body.style.overflow=previousOverflow;requestAnimationFrame(()=>{if(!document.querySelector('.document-preview-overlay')){window.scrollTo(initialScroll.current.x,initialScroll.current.y);if(initialContent.current.node)initialContent.current.node.scrollTop=initialContent.current.top;initialFocus.current?.focus({preventScroll:true})}})};
  },[]);
  const ready=!loading&&!error&&!!branding&&(!headerUrl||loadedHeader===headerUrl||failedHeader===headerUrl)&&(customHeader||!branding.logo_url||loadedLogo===branding.logo_url||failedLogo===branding.logo_url);
  function print(){if(!ready)return;flushSync(()=>setPrintedAt(new Date().toISOString()));window.print()}

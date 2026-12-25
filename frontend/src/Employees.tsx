@@ -11,7 +11,7 @@ type Meta={page:number;pages:number;total:number;page_size:number};
 type ListData=Meta&{items:Employee[];stats:{total:number;active:number;inactive:number}};
 type Event={id:number;action:string;actor:string;date:string;details:Record<string,unknown>};
 type Detail=Meta&{employee:Employee;events:Event[]};
-const names:Record<string,string>={'employee.created':'Compte créé','employee.updated':'Profil et permissions modifiés','employee.disabled':'Compte désactivé','employee.activated':'Compte activé','employee.password_reset':'Mot de passe temporaire réinitialisé','auth.login':'Connexion','auth.logout':'Déconnexion','auth.password_changed':'Mot de passe personnel défini'};
+const names:Record<string,string>={'employee.created':'Compte créé','employee.updated':'Profil et permissions modifiés','employee.disabled':'Compte désactivé','employee.activated':'Compte activé','employee.password_reset':'Mot de passe temporaire réinitialisé','auth.login':'Connexion','auth.logout':'Déconnexion','auth.password_changed':'Mot de passe personnel défini','account.profile_updated':'Informations personnelles modifiées','account.password_changed':'Mot de passe personnel modifié'};
 function date(value:string|null){return value?new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'Africa/Bamako'}).format(new Date(value)):'Jamais'}
 function Avatar({name}:{name:string}){return <span className="employee-avatar">{name.trim().split(/\s+/).slice(0,2).map(s=>s[0]?.toUpperCase()).join('')||<UserRound size={20}/>}</span>}
 function Badge({active}:{active:boolean}){return <span className={'employee-badge '+(active?'enabled':'disabled')}><span/>{active?'Actif':'Inactif'}</span>}
