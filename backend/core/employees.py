@@ -7,7 +7,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
-from .models import EmployeeProfile, AuditEvent
+from .models import EmployeeProfile, AuditEvent, Warehouse
 from .permissions import CATALOG, ROLE_DEFAULTS, ALL_PERMISSIONS
 from .views import body, error
 
@@ -29,6 +29,7 @@ def serialize(profile):
     return {"id": u.pk, "username": u.username, "first_name": u.first_name,
             "last_name": u.last_name, "name": u.get_full_name() or u.username, "phone": profile.phone,
             "role": profile.role, "role_label": profile.get_role_display(), "permissions": sorted(set(profile.permissions)&ALL_PERMISSIONS),
+            "all_warehouses":profile.all_warehouses,"warehouse_ids":list(profile.warehouses.values_list("id",flat=True)),
             "active": u.is_active, "must_change_password": profile.must_change_password,
             "created_at": u.date_joined.isoformat(), "last_login": u.last_login.isoformat() if u.last_login else None}
 
@@ -79,6 +80,15 @@ def validate_fields(data, user=None):
     fields.update(role=role,permissions=sorted(set(rights)))
     return fields
 
+def warehouse_fields(data, profile=None):
+    unrestricted=data.get("all_warehouses",profile.all_warehouses if profile else True)
+    ids=data.get("warehouse_ids",list(profile.warehouses.values_list("id",flat=True)) if profile else [])
+    if not isinstance(unrestricted,bool) or not isinstance(ids,list) or any(type(i) is not int or i<1 for i in ids):
+        raise ValidationError("Accès aux dépôts invalide.")
+    if Warehouse.objects.filter(pk__in=ids).count()!=len(set(ids)) or (not unrestricted and not ids):
+        raise ValidationError("Sélectionnez au moins un dépôt valide.")
+    return unrestricted,ids
+
 def validation_response(exc):
     return error(" ".join(exc.messages))
 
@@ -86,6 +96,7 @@ def validation_response(exc):
 def employee_options(request):
     if not owner_only(request): return error("Accès réservé au propriétaire.",403)
     return JsonResponse({"roles":[{"key":k,"label":v,"defaults":ROLE_DEFAULTS[k]} for k,v in ROLES.items()],
+                         "warehouses":[{"id":w.pk,"name":w.name,"active":w.active} for w in Warehouse.objects.all()],
                          "groups":[{"label":label,"permissions":[{"key":k,"label":v} for k,v in items]} for label,items in CATALOG]})
 
 @require_http_methods(["GET","POST"])
@@ -105,6 +116,7 @@ def employees_list(request):
     data=body(request)
     try:
         fields=validate_fields(data)
+        unrestricted,ids=warehouse_fields(data)
         password=data.get("password")
         if not isinstance(password,str) or len(password)>512:raise ValidationError("Mot de passe invalide.")
         u=User(username=fields["username"],first_name=fields["first_name"],last_name=fields["last_name"])
@@ -112,7 +124,8 @@ def employees_list(request):
         with transaction.atomic():
             u.set_password(password)
             u.save()
-            p=EmployeeProfile.objects.create(user=u,role=fields["role"],phone=fields["phone"],permissions=fields["permissions"])
+            p=EmployeeProfile.objects.create(user=u,role=fields["role"],phone=fields["phone"],permissions=fields["permissions"],all_warehouses=unrestricted)
+            p.warehouses.set(ids)
             audit(request,"employee.created",u,{"role":p.role})
     except ValidationError as exc:return validation_response(exc)
     except IntegrityError:return error("Cet identifiant existe déjà.",409)
@@ -135,11 +148,14 @@ def employee_detail(request, user_id):
             if not p:return error("Employé introuvable.",404)
             u=p.user
             fields=validate_fields(data,u)
+            unrestricted,ids=warehouse_fields(data,p)
             before={"role":p.role,"permissions":p.permissions,"username":u.username}
             for key in ("username","first_name","last_name"):setattr(u,key,fields[key])
             u.save(update_fields=["username","first_name","last_name"])
             p.role,p.phone,p.permissions=fields["role"],fields["phone"],fields["permissions"]
+            p.all_warehouses=unrestricted
             p.save()
+            p.warehouses.set(ids)
             revoke_sessions(u)
             audit(request,"employee.updated",u,{"before":before,"after":{"role":p.role,"permissions":p.permissions,"username":u.username}})
     except ValidationError as exc:return validation_response(exc)

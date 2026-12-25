@@ -66,7 +66,7 @@ def amount(value,label,required=False,quantity=False,integer=False,positive=Fals
 
 def decimal_text(d):
     if d is None:return None
-    return format(d.normalize(),"f")
+    return format(Decimal(d).normalize(),"f")
 
 def barcode_of(obj):
     record=getattr(obj,"barcode_record",None)
@@ -185,7 +185,10 @@ def save_product(values,existing=None):
         for key,value in item.items():setattr(pack,key,value)
         pack.save();keep.append(pack.pk)
         set_barcode(pack,code,"packaging")
-    if existing:Packaging.objects.filter(product=p).exclude(pk__in=keep).update(active=False)
+    if existing:
+        Packaging.objects.filter(product=p).exclude(pk__in=keep).update(active=False)
+        from .stock import refresh_product_alerts
+        refresh_product_alerts(p)
     return p
 
 def refreshed(pk):
@@ -312,7 +315,11 @@ def product_status(request,pk):
         p=Product.objects.select_for_update().filter(pk=pk).first()
         if not p:return error("Produit introuvable.",404)
         if p.active!=active:
+            if not active and (p.stock_balances.filter(quantity__gt=0).exists() or p.stockdocumentline_set.filter(document__status="pending").exists()):
+                return error("Videz le stock et traitez les mouvements en attente avant d’archiver ce produit.")
             p.active=active;p.save(update_fields=["active","updated_at"])
+            from .stock import refresh_product_alerts
+            refresh_product_alerts(p)
             log(request,"product.activated" if active else "product.archived",{"id":p.pk,"reference":p.reference})
     return JsonResponse({"product":product_data(refreshed(pk),request)})
 

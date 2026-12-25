@@ -42,6 +42,8 @@ class EmployeeProfile(models.Model):
     role = models.CharField(max_length=16, choices=Role.choices)
     phone = models.CharField(max_length=30, blank=True)
     permissions = models.JSONField(default=list)
+    all_warehouses = models.BooleanField(default=True)
+    warehouses = models.ManyToManyField("Warehouse", blank=True)
     must_change_password = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -101,3 +103,83 @@ class CatalogBarcode(models.Model):
     packaging = models.OneToOneField(Packaging, null=True, blank=True, on_delete=models.CASCADE, related_name="barcode_record")
     class Meta:
         constraints = [models.CheckConstraint(condition=(models.Q(product__isnull=False, packaging__isnull=True)|models.Q(product__isnull=True,packaging__isnull=False)),name="catalog_barcode_exactly_one_target")]
+
+class Warehouse(models.Model):
+    name = models.CharField(max_length=100)
+    address = models.CharField(max_length=240, blank=True)
+    active = models.BooleanField(default=True)
+    class Meta:
+        ordering = ["name", "id"]
+        constraints = [models.UniqueConstraint(models.functions.Lower("name"), name="warehouse_name_ci")]
+
+class StockBalance(models.Model):
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name="balances")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="stock_balances")
+    quantity = models.DecimalField(max_digits=18, decimal_places=6, default=0)
+    threshold = models.DecimalField(max_digits=18, decimal_places=6, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["warehouse","product"], name="stock_balance_unique"),
+            models.CheckConstraint(condition=models.Q(quantity__gte=0), name="stock_qty_nonnegative"),
+            models.CheckConstraint(condition=models.Q(threshold__gte=0)|models.Q(threshold__isnull=True), name="stock_threshold_nonnegative"),
+        ]
+
+class StockDocument(models.Model):
+    class Kind(models.TextChoices):
+        ENTRY = "entry", "Entrée"
+        EXIT = "exit", "Sortie"
+        TRANSFER = "transfer", "Transfert"
+        INVENTORY = "inventory", "Inventaire"
+    class Status(models.TextChoices):
+        PENDING = "pending", "À valider"
+        VALIDATED = "validated", "Validé"
+        REJECTED = "rejected", "Rejeté"
+    request_key = models.UUIDField(unique=True)
+    reference = models.CharField(max_length=40, unique=True)
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name="stock_documents")
+    destination = models.ForeignKey(Warehouse, on_delete=models.PROTECT, null=True, blank=True, related_name="incoming_documents")
+    note = models.CharField(max_length=500)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="stock_created")
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="stock_reviewed")
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True)
+    rejection_reason = models.CharField(max_length=500, blank=True)
+    class Meta:
+        ordering = ["-created_at","-id"]
+        constraints = [models.CheckConstraint(condition=(models.Q(kind="transfer",destination__isnull=False)&~models.Q(warehouse=models.F("destination")))|(~models.Q(kind="transfer")&models.Q(destination__isnull=True)),name="stock_doc_destination_valid")]
+
+class StockDocumentLine(models.Model):
+    document = models.ForeignKey(StockDocument, on_delete=models.PROTECT, related_name="lines")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    entered_quantity = models.DecimalField(max_digits=18, decimal_places=6)
+    unit_label = models.CharField(max_length=60)
+    factor = models.DecimalField(max_digits=18, decimal_places=6)
+    base_quantity = models.DecimalField(max_digits=18, decimal_places=6)
+    base_unit = models.CharField(max_length=15)
+    theoretical = models.DecimalField(max_digits=18, decimal_places=6, null=True)
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["document","product"],name="stock_line_product_unique"),
+            models.CheckConstraint(condition=models.Q(base_quantity__gte=0,entered_quantity__gte=0,factor__gt=0),name="stock_line_qty_valid"),
+        ]
+
+class StockLedger(models.Model):
+    line = models.ForeignKey(StockDocumentLine, on_delete=models.PROTECT, related_name="ledger")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT)
+    before = models.DecimalField(max_digits=18, decimal_places=6)
+    delta = models.DecimalField(max_digits=18, decimal_places=6)
+    after = models.DecimalField(max_digits=18, decimal_places=6)
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["line","warehouse"],name="stock_ledger_unique"),models.CheckConstraint(condition=models.Q(before__gte=0,after__gte=0),name="stock_ledger_nonnegative")]
+
+class StockAlertEpisode(models.Model):
+    balance = models.ForeignKey(StockBalance, on_delete=models.PROTECT, related_name="alerts")
+    kind = models.CharField(max_length=10, choices=[("low","Stock faible"),("out","Rupture")])
+    opened_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    class Meta:
+        ordering = ["-opened_at","-id"]
+        constraints = [models.UniqueConstraint(fields=["balance"],condition=models.Q(resolved_at__isnull=True),name="stock_alert_active_unique")]
