@@ -62,3 +62,11 @@ test('installation panel explains browser fallback instead of promising unsuppor
  assert.match(html,/Connexion sécurisée nécessaire/);
  assert.match(html,/Les opérations commerciales exigent une connexion au serveur/);
 }));
+test('login has a compact short-viewport layout without locking page height',async()=>{
+ const css=await readFile(new URL('../src/styles/login.css',import.meta.url),'utf8');
+ assert.match(css,/max-height:\s*820px/);
+ assert.match(css,/\.login-brand\s*\{\s*flex-direction:\s*row/);
+ assert.match(css,/min-height:\s*100dvh/);
+ assert.doesNotMatch(css,/(?:^|[;{])\s*height\s*:\s*100dvh/);
+ assert.match(css,/max-height:\s*520px[\s\S]*?justify-content:\s*flex-start/);
+});

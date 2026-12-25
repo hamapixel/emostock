@@ -39,7 +39,7 @@ function Login({brand,challenge,setChallenge,onUser,theme,setTheme}:{brand:Brand
  }
  async function back(){setBusy(true);try{await api('/auth/logout/',{});await api('/bootstrap/');setChallenge(null);setCode('');setError('')}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
  return <main className="login-screen"><div className="login-top"><ThemeSwitch theme={theme} setTheme={setTheme}/></div><section className="login-card">
-  <div className="login-brand"><BrandMark brand={brand}/><strong>{brand.app_name}</strong>{brand.company_name&&<span>{brand.company_name}</span>}</div>
+  <div className="login-brand"><BrandMark brand={brand}/><div className="login-brand-text"><strong>{brand.app_name}</strong>{brand.company_name&&<span>{brand.company_name}</span>}</div></div>
   <h1>{challenge?challenge.stage==='password_change'?'Nouveau mot de passe':challenge.stage==='enroll'?'Sécurisez votre compte':'Vérification en deux étapes':'Bon retour'}</h1>
   <p className="muted">{challenge?challenge.stage==='password_change'?'Choisissez un mot de passe personnel pour activer votre accès.':challenge.stage==='enroll'?'Ajoutez cette clé dans votre application d’authentification (TOTP), puis entrez son code.':'Saisissez le code de votre application ou un code de secours.':'Connectez-vous à votre espace de gestion.'}</p>
   {error&&<div className="alert error" role="alert">{error}</div>}

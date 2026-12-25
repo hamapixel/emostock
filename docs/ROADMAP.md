@@ -21,7 +21,7 @@
 | P11 (validée) | Tableau de bord réel, historique vendeur, valorisation indicative, marge brute, rapports imprimables/PDF et Excel, alertes |
 | P12 (validée) | Profil personnel, défilement indépendant, personnalisation documentaire, A4/A5, PWA en ligne, sauvegardes PostgreSQL, restauration non destructive, configuration de production, CSS/JS par module, cartes mobiles harmonisées, PWA versionnée, accès LAN HTTPS optionnel, sélection produits liste/cartes, espace vendeur personnel |
 
-| P13 (à valider) | Débiteurs par dépôt autorisé, notification détaillée, visibilité des mots de passe, recette finale et tests de concurrence PostgreSQL |
+| P13 (développement validé) | Débiteurs par dépôt autorisé, notification détaillée, visibilité des mots de passe, recette finale et tests de concurrence PostgreSQL |
 
 ## Règles de recette métier
 - Proforma ou commande sans mouvement de stock ; réception validée augmente une fois le stock ; vente validée le réduit une seule fois.

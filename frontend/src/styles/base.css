@@ -174,59 +174,6 @@ p {
   color: var(--accent);
   box-shadow: 0 1px 5px #0001
 }
-.login-screen {
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  padding: 75px 18px 40px;
-  background: radial-gradient(ellipse at 50% 0,#168b6518,transparent 58%),var(--bg)
-}
-.login-top {
-  position: absolute;
-  right: clamp(18px,4vw,44px);
-  top: 20px
-}
-.login-card {
-  width: min(100%,450px);
-  padding: clamp(24px,7vw,42px);
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 24px;
-  box-shadow: var(--shadow)
-}
-.login-brand {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  gap: 11px;
-  margin-bottom: 29px;
-  text-align: center
-}
-.login-brand strong {
-  font-size: 1.28rem;
-  letter-spacing: .06em;
-  overflow-wrap: anywhere
-}
-.login-brand span {
-  font-size: .9rem;
-  color: var(--muted)
-}
-.login-card h1 {
-  margin-bottom: 8px;
-  text-align: center
-}
-.login-card>p {
-  text-align: center;
-  margin-bottom: 27px;
-  font-size: .94rem
-}
-.login-form {
-  display: grid;
-  gap: 17px
-}
 label {
   display: block;
   font-size: .88rem;
@@ -267,31 +214,6 @@ label {
 }
 .input-wrap svg {
   flex-shrink: 0
-}
-.login-submit {
-  width: 100%;
-  margin-top: 4px;
-  min-height: 51px
-}
-.secure-note {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  color: var(--muted);
-  font-size: .76rem;
-  margin-top: 26px;
-  text-align: center
-}
-.secure-note svg {
-  flex-shrink: 0;
-  color: var(--success)
-}
-.login-footer {
-  margin-top: 24px;
-  font-size: .78rem;
-  color: var(--muted);
-  text-align: center
 }
 .secret {
   display: grid;
@@ -786,9 +708,6 @@ label {
 @media(max-width:350px) {
   .top-company {
     display: none
-  }
-  .login-card {
-    padding: 23px 18px
   }
   .codes {
     grid-template-columns: 1fr
