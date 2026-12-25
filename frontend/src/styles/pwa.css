@@ -5,3 +5,21 @@
 .connection-notice>svg{color:var(--danger);flex-shrink:0}.connection-notice>div{flex:1;min-width:0}.connection-notice strong,.connection-notice small{display:block}.connection-notice small{font-size:.74rem;line-height:1.4;margin-top:3px}
 .connection-notice button{width:44px;height:44px;display:grid;place-items:center;border-radius:9px;background:var(--soft);color:var(--text);flex-shrink:0}
 @media print{.connection-notice{display:none}}
+
+.pwa-install-panel{display:grid;gap:16px}
+.pwa-install-panel .panel-heading{margin-bottom:0}
+.pwa-install-card{display:flex;align-items:center;gap:14px;padding:16px;background:var(--soft);border:1px solid var(--border);border-radius:12px;min-width:0}
+.pwa-install-card img{width:56px;height:56px;object-fit:contain;border-radius:12px;flex-shrink:0}
+.pwa-install-card>div{display:grid;gap:5px;flex:1;min-width:0;overflow-wrap:anywhere}
+.pwa-install-card small{color:var(--muted);line-height:1.4}
+.pwa-install-card button,.pwa-installed{flex-shrink:0;min-height:44px}
+.pwa-installed{display:flex;align-items:center;gap:6px;color:var(--success);font-weight:650}
+.pwa-install-hint{display:flex;align-items:flex-start;gap:9px;color:var(--muted);font-size:.85rem;line-height:1.5}
+.pwa-install-hint svg{flex-shrink:0;color:var(--accent)}
+.pwa-install-help{display:grid;gap:10px;padding:15px;border:1px solid var(--border);border-radius:12px;font-size:.9rem;line-height:1.5;overflow-wrap:anywhere}
+.pwa-install-help h3{font-size:.94rem}
+.pwa-install-help ul{display:grid;gap:10px;padding-left:20px;margin:0}
+@media screen and (max-width:600px){
+ .pwa-install-card{flex-wrap:wrap;padding:12px;gap:10px}
+ .pwa-install-card button,.pwa-installed{width:100%;justify-content:center}
+}

@@ -50,3 +50,15 @@ test('debtor navigation is visible only with client access',async()=>component('
    assert.equal(html.includes('Débiteurs'),permissions.includes('clients.view'));
  }
 }));
+test('shared sidebar account offers direct active profile link and logout',async()=>component('components/SidebarAccount.tsx',m=>{
+ const html=renderToStaticMarkup(createElement(m.default,{profileActive:true,onProfile:()=>{},onLogout:()=>{},logoutBusy:false}));
+ assert.match(html,/title="Mon profil" aria-current="page"/);
+ assert.match(html,/title="Déconnexion"/);
+}));
+test('installation panel explains browser fallback instead of promising unsupported installation',async()=>component('components/PwaStatus.tsx',m=>{
+ const html=renderToStaticMarkup(createElement(m.InstallAppPanel));
+ assert.match(html,/Installer EMOSTOCK/);
+ assert.match(html,/Comment installer/);
+ assert.match(html,/Connexion sécurisée nécessaire/);
+ assert.match(html,/Les opérations commerciales exigent une connexion au serveur/);
+}));

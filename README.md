@@ -119,7 +119,8 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Menu **Débiteurs** du propriétaire et des vendeurs avec le droit de consulter les clients : total à recouvrer, nombre de débiteurs et de factures, recherche, détail des factures non soldées et règlements séparés. Un vendeur voit les créances des dépôts auxquels il a accès ; l'encaissement exige les droits de règlement et une caisse ouverte.
 - Centre de notifications : alertes de stock et de caisse détaillées, compteurs et actualisation, accès direct à la caisse concernée et aux listes d'alertes. Les réponses restent limitées aux permissions du compte.
 - Affichage/masquage indépendant des mots de passe à la connexion, au changement obligatoire, dans le profil et dans les formulaires employés.
-- PWA : un échec ponctuel de la vérification serveur est retesté avant de signaler l'indisponibilité ; la connexion est revérifiée au retour sur l'application. Pas de nouvelles écritures hors serveur.
+- Accès direct à **Mon profil** en bas de la barre latérale, pour tous les comptes. Installation de la PWA depuis **Paramètres / Application** (propriétaire), **Mon profil / Application** (tous les comptes) ou le menu du compte ; les instructions du navigateur sont proposées lorsque le bouton d’installation native n’est pas disponible.
+- PWA : un échec ponctuel de la vérification serveur est retesté avant de signaler l'indisponibilité ; la connexion est revérifiée au retour sur l'application. L’écran de secours reste neutre pour le réseau local et la production. Pas de nouvelles écritures hors serveur.
 - Suivre la [recette P13](docs/RECETTE-P13.md) avant toute installation commerciale ; les tests PostgreSQL simultanés, la restauration et HTTPS réel restent à confirmer sur le poste cible.
 
 ### Socle P01 conservé
