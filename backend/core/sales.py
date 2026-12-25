@@ -232,7 +232,9 @@ def finalize_sale(request,key,warehouse,customer,prepared,subtotal,discount,quan
     sale=Sale.objects.create(request_key=key,reference="TMP-"+key.hex,customer=customer,customer_name=customer_snapshot["name"] if customer_snapshot else customer.name if customer else "Client comptoir",customer_phone=customer_snapshot["phone"] if customer_snapshot else customer.phone if customer else "",customer_address=customer_snapshot["address"] if customer_snapshot else customer.address if customer else "",warehouse=warehouse,session=session,stock_document=st,created_by=request.user,subtotal=subtotal,discount=discount,total=total,paid=paid,note=str_field(data,"note",500,False))
     ref(sale,"FAC")
     st.note="Vente "+sale.reference;st.save(update_fields=["note"])
-    SaleLine.objects.bulk_create([SaleLine(sale=sale,**v) for v in prepared])
+    from .costs import current_costs,line_cost
+    costs=current_costs(quantities.keys())
+    SaleLine.objects.bulk_create([SaleLine(sale=sale,cost_total=line_cost(costs.get(v["product"].pk),v["base_quantity"]),**v) for v in prepared])
     if paid:
         paykey=uuid.uuid4();p=SalePayment.objects.create(sale=sale,request_key=paykey,reference="TMP-"+paykey.hex,amount=paid,method=method,balance_before=total,created_by=request.user);ref(p,"REC")
         post_movement(session,request.user,CashMovement.Kind.SALE_PAYMENT,CashMovement.Direction.IN,method,paid,"Vente "+sale.reference,sale_payment=p)

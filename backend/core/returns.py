@@ -140,6 +140,15 @@ def documents(request,pk=None):
                 apply_stock(stock,request.user)
             r=SaleReturn.objects.create(request_key=key,reference="TMP-"+key.hex,sale=s,created_by=request.user,stock_document=stock,note=note,refund_method=method,payload_hash=fingerprint,**totals)
             ref(r,"AVR")
+            # Only saleable articles recover inventory cost; damaged goods stay a loss.
+            old_goods=dict(SaleReturnLine.objects.filter(sale_line__sale=s,condition="good").values("sale_line_id").annotate(qty=Sum("quantity")).values_list("sale_line_id","qty"))
+            with localcontext() as ctx:
+                ctx.prec=64
+                for v in prepared:
+                    l=v["sale_line"];previous=old_goods.get(l.pk,ZERO)
+                    if v["condition"]=="damaged":v["restock_cost"]=ZERO
+                    elif l.cost_total is None:v["restock_cost"]=None
+                    else:v["restock_cost"]=rnd(l.cost_total*(previous+v["quantity"])/l.base_quantity)-rnd(l.cost_total*previous/l.base_quantity)
             SaleReturnLine.objects.bulk_create([SaleReturnLine(document=r,**v) for v in prepared])
             if r.refund:
                 session=require_current_session(request.user)

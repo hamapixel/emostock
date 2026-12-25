@@ -17,8 +17,8 @@
 | P07 (validée) | POS plein écran, saisie multiligne et raccourcis, création rapide client/produit, ventes, factures |
 | P08 (validée) | Devis/proformas plein écran, saisie multiligne et raccourcis, transformation unique en vente |
 | P09 (validée) | Règlements ultérieurs, détail des dettes par facture, reçus |
-| P10 (à valider) | Retours complets/partiels, état, remboursements, avoirs |
-| P11 | Surveillance vendeur, rapports PDF/Excel, notifications |
+| P10 (validée) | Retours complets/partiels, état, remboursements, avoirs |
+| P11 (à valider) | Tableau de bord réel, historique vendeur, valorisation indicative, marge brute, rapports imprimables/PDF et Excel, alertes |
 | P12 | Personnalisation documentaire complète, PWA, sauvegardes, tests, production |
 
 ## Règles de recette métier

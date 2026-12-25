@@ -394,6 +394,7 @@ class SaleLine(models.Model):
     base_unit = models.CharField(max_length=15)
     unit_price = models.DecimalField(max_digits=14, decimal_places=0)
     line_total = models.DecimalField(max_digits=14, decimal_places=0)
+    cost_total = models.DecimalField(max_digits=32, decimal_places=0, null=True, blank=True)
     invoice_quantity = models.DecimalField(max_digits=18, decimal_places=6)
     invoice_unit = models.CharField(max_length=60)
     invoice_unit_price = models.DecimalField(max_digits=14, decimal_places=0)
@@ -448,6 +449,7 @@ class SaleReturnLine(models.Model):
     condition=models.CharField(max_length=10,choices=Condition.choices)
     quantity=models.DecimalField(max_digits=18,decimal_places=6)
     amount=models.DecimalField(max_digits=14,decimal_places=0)
+    restock_cost=models.DecimalField(max_digits=32,decimal_places=0,null=True,blank=True)
     class Meta:
         constraints=[
             models.UniqueConstraint(fields=["document","sale_line","condition"],name="sale_return_line_unique"),
