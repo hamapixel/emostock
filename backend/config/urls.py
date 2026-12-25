@@ -10,6 +10,7 @@ urlpatterns = [
     path("api/stock/documents/", stock.documents),
     path("api/stock/documents/<int:pk>/", stock.document_detail),
     path("api/stock/documents/<int:pk>/review/", stock.review),
+    path("api/stock/documents/<int:pk>/preview/", stock.document_preview),
     path("api/stock/alerts/", stock.alerts),
     path("api/health/", views.health),
     path("api/bootstrap/", views.bootstrap),

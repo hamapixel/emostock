@@ -10,11 +10,19 @@ from django.views.decorators.http import require_GET, require_POST, require_http
 from .models import Warehouse, StockBalance, StockDocument, StockDocumentLine, StockLedger, StockAlertEpisode, Product, Packaging
 from .catalog import allowed, forbidden, amount, decimal_text as dt, str_field, log, fail
 from .employees import paginate
-from .views import body, error
+from .views import body, error, brand, brand_data
 
 K = StockDocument.Kind
 S = StockDocument.Status
 RIGHTS = {K.ENTRY:"stock.entry", K.EXIT:"stock.exit", K.TRANSFER:"stock.transfer", K.INVENTORY:"stock.inventory"}
+REFERENCE_PREFIX = {K.ENTRY:"ENT", K.EXIT:"SOR", K.TRANSFER:"TRF", K.INVENTORY:"INV"}
+
+def assign_document_reference(document):
+    # The database-issued PK is globally unique, even under concurrent submissions.
+    # Keep the UUID as the private request idempotency key.
+    document.reference = f"{REFERENCE_PREFIX[document.kind]}-{timezone.localtime(document.created_at).year}-{document.pk:06d}"
+    document.save(update_fields=["reference"])
+
 
 def scope(user):
     if user.is_superuser:return Warehouse.objects.all()
@@ -151,7 +159,7 @@ def documents(request):
     if request.method=="GET":
         q=document_query(request.user)
         search=request.GET.get("q","").strip()[:150]
-        if search:q=q.filter(Q(reference__icontains=search)|Q(note__icontains=search)|Q(lines__product__name__icontains=search)|Q(created_by__username__icontains=search)).distinct()
+        if search:q=q.filter(Q(reference__icontains=search)|Q(legacy_reference__icontains=search)|Q(note__icontains=search)|Q(lines__product__name__icontains=search)|Q(created_by__username__icontains=search)).distinct()
         for field,choices in [("kind",K.values),("status",S.values)]:
             v=request.GET.get(field)
             if v in choices:q=q.filter(**{field:v})
@@ -184,7 +192,8 @@ def documents(request):
             if len(pids)!=len(set(pids)):fail("Un produit ne peut figurer qu’une fois : regroupez les quantités.")
             products_by_id={p.pk:p for p in Product.objects.filter(pk__in=pids,active=True).order_by("id").select_for_update()}
             if len(products_by_id)!=len(pids):fail("Un produit est indisponible.")
-            d=StockDocument.objects.create(request_key=key,reference="STK-"+key.hex.upper(),kind=kind,warehouse=whs[wid],destination=whs.get(did),note=str_field(data,"note",500),created_by=request.user)
+            d=StockDocument.objects.create(request_key=key,reference="TMP-"+key.hex.upper(),kind=kind,warehouse=whs[wid],destination=whs.get(did),note=str_field(data,"note",500),created_by=request.user)
+            assign_document_reference(d)
             for row,pid in zip(rows,pids):
                 p=products_by_id[pid];factor=Decimal(1);label=p.unit.code
                 if row.get("packaging_id") not in (None,""):
@@ -209,6 +218,15 @@ def document_detail(request,pk):
     if not allowed(request,"stock.view"):return forbidden()
     d=document_query(request.user).filter(pk=pk).first()
     return JsonResponse({"document":document_data(d,True)}) if d else error("Mouvement introuvable.",404)
+
+@require_GET
+def document_preview(request,pk):
+    if not allowed(request,"stock.view","documents.print"):return forbidden()
+    d=document_query(request.user).filter(pk=pk).first()
+    if not d:return error("Mouvement introuvable.",404)
+    response=JsonResponse({"document":document_data(d,True),"branding":brand_data(brand(),private=True)})
+    response["Cache-Control"]="no-store"
+    return response
 
 def apply_stock(d,actor):
     """Caller holds document lock; warehouses and products locked in canonical order."""

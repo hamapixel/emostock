@@ -1,4 +1,9 @@
 import uuid
+from importlib import import_module
+from types import SimpleNamespace
+from django.apps import apps
+from django.db import connection
+from django.utils import timezone
 from django.contrib.auth import get_user_model
 from django.test import TestCase,override_settings
 from .models import Warehouse,Product,Unit,Category,Packaging,StockBalance,StockDocument,StockLedger,StockAlertEpisode,EmployeeProfile
@@ -86,3 +91,45 @@ class StockTests(TestCase):
         r=self.client.post("/api/employees/",{"username":"vendor","first_name":"Vendor","last_name":"","phone":"","role":"seller","permissions":["stock.view"],"password":"Simple-1234","all_warehouses":False,"warehouse_ids":[self.w.pk]},content_type="application/json")
         self.assertEqual(r.status_code,201,r.content)
         self.assertEqual(r.json()["employee"]["warehouse_ids"],[self.w.pk])
+
+    def test_readable_reference_is_unique_and_legacy_search_survives(self):
+        key=uuid.uuid4()
+        r=self.submit("exit","1",key=key)
+        self.assertEqual(r.status_code,201,r.content)
+        document=r.json()["document"]
+        expected=f"SOR-{timezone.localtime().year}-{document['id']:06d}"
+        self.assertEqual(document["reference"],expected)
+        replay=self.submit("exit","1",key=key)
+        self.assertEqual(replay.json()["document"]["reference"],expected)
+        self.assertEqual(self.client.get("/api/stock/documents/",{"q":expected}).json()["total"],1)
+        old=StockDocument.objects.get(pk=document["id"])
+        old.reference="STK-"+key.hex.upper()
+        old.save(update_fields=["reference"])
+        migration=import_module("core.migrations.0007_stock_document_readable_reference")
+        migration.readable_references(apps,SimpleNamespace(connection=connection))
+        old.refresh_from_db()
+        self.assertEqual(old.reference,expected)
+        self.assertEqual(old.legacy_reference,"STK-"+key.hex.upper())
+        self.assertEqual(old.request_key,key)
+        self.assertEqual(self.client.get("/api/stock/documents/",{"q":old.legacy_reference}).json()["total"],1)
+        other=self.make("entry","1")
+        self.assertNotEqual(StockDocument.objects.get(pk=other).reference,expected)
+
+    def test_document_preview_requires_print_right_and_warehouse_scope(self):
+        from .models import Branding
+        Branding.objects.update_or_create(pk=1,defaults={"company_name":"Boutique Hama","phone":"70000000","address":"Bamako"})
+        pk=self.make("entry","1",pack=self.pack)
+        url=f"/api/stock/documents/{pk}/preview/"
+        preview=self.client.get(url)
+        self.assertEqual(preview.status_code,200)
+        self.assertEqual(preview.json()["branding"]["phone"],"70000000")
+        self.assertEqual(preview.json()["document"]["lines"][0]["base_quantity"],"100")
+        self.assertEqual(preview.json()["document"]["status"],"pending")
+        user=get_user_model().objects.create_user("printer",password="Password-123!")
+        profile=EmployeeProfile.objects.create(user=user,role="warehouse",permissions=["stock.view"],all_warehouses=False,must_change_password=False)
+        profile.warehouses.set([self.w]);self.client.force_login(user)
+        self.assertEqual(self.client.get(url).status_code,403)
+        profile.permissions=["stock.view","documents.print"];profile.save()
+        self.assertEqual(self.client.get(url).status_code,200)
+        profile.warehouses.set([self.other])
+        self.assertEqual(self.client.get(url).status_code,404)

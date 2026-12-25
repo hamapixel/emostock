@@ -137,6 +137,7 @@ class StockDocument(models.Model):
         REJECTED = "rejected", "Rejeté"
     request_key = models.UUIDField(unique=True)
     reference = models.CharField(max_length=40, unique=True)
+    legacy_reference = models.CharField(max_length=40, blank=True, default="")
     kind = models.CharField(max_length=12, choices=Kind.choices)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
     warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name="stock_documents")
