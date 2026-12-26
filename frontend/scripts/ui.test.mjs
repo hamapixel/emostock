@@ -102,3 +102,25 @@ test('commercial validation alert is accessible and not shown for valid inputs',
  assert.equal(renderToStaticMarkup(createElement(m.default,{message:''})),'');
  assert.match(renderToStaticMarkup(createElement(m.default,{message:'Montant trop élevé. Maximum : 5000 F.'})),/role="alert"[^>]*>.*Montant trop élevé/);
 }));
+test('package purchase prices prioritize explicit amounts, round exact FCFA conversions, preserve zero and never guess missing costs',async()=>component('commercialLimits.ts',m=>{
+ const product={purchase_price:'300',packagings:[
+  {id:1,factor:'120',purchase_price:'33000',suggested_purchase_price:'33000'},
+  {id:2,factor:'12',purchase_price:null,suggested_purchase_price:'3600'},
+  {id:3,factor:'10',purchase_price:'0',suggested_purchase_price:'0'},
+  {id:4,factor:'2'}
+ ]};
+ assert.equal(m.purchasePriceFor(product,''),'300');
+ assert.equal(m.purchasePriceFor(product,'1'),'33000');
+ assert.equal(m.purchasePriceFor(product,'2'),'3600');
+ assert.equal(m.purchasePriceFor(product,'3'),'0');
+ assert.equal(m.purchasePriceFor(product,'4'),'600');
+ assert.equal(m.purchasePriceFor(product,'999'),'');
+ assert.equal(m.purchasePriceFor({purchase_price:null,packagings:[{id:1,factor:'100',purchase_price:'30000'}]},'1'),'30000');
+ assert.equal(m.calculatedPackPurchasePrice('300','120'),'36000');
+ assert.equal(m.calculatedPackPurchasePrice('50','0,29'),'15');
+ assert.equal(m.calculatedPackPurchasePrice('0','12'),'0');
+ assert.equal(m.calculatedPackPurchasePrice(null,'12'),'');
+ assert.equal(m.calculatedPackPurchasePrice('99999999999999','2'),'');
+ assert.equal(m.calculatedPackPurchasePrice('300','0'),'');
+ assert.equal(m.calculatedPackPurchasePrice('300','-2'),'');
+}));

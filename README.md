@@ -14,7 +14,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 
 ## P03 — Catalogue (validée)
 
-- Produits, catégories, unités de base (PCS, KG, M, L, G, M²), conditionnements par produit et prix en FCFA entiers.
+- Produits, catégories, unités de base (PCS, KG, M, L, G, M²), conditionnements par produit et prix en FCFA entiers. Chaque conditionnement dispose de ses propres prix d’achat et de vente. Si le prix d’achat est vide, le prix de base × coefficient, arrondi au franc, est proposé lorsque disponible ; zéro est un prix explicite. Les anciens modèles Excel restent importables.
 - Recherche par nom/référence/code-barres, filtres, pagination, fiche détaillée et archivage sans suppression.
 - Ajout individuel et multiligne, modèle Excel (.xlsx) à deux feuilles (Produits et Conditionnements), prévisualisation/édition, validation atomique de 200 produits maximum.
 - Contrôle global des doublons et des codes-barres, PCS entiers et unités décimales ; prix d’achat masqués et tarifs contrôlés par autorisation.
@@ -40,7 +40,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Règlements complets ou partiels rattachés à un achat validé, avec historique et protection contre les paiements en double ou le dépassement du reliquat. Dès la saisie de la réception, choix Tout / Moitié / Autre / Crédit ; le règlement initial est enregistré atomiquement à la validation, par un utilisateur autorisé. Pas d’acompte avant réception ; le journal de caisse est intégré en P06 pour les nouveaux règlements.
 - Prix unitaires FCFA par unité/conditionnement et total de ligne arrondi au franc le plus proche ; les prix et dettes sont masqués sans le droit de voir les prix d'achat.
 - Aperçus A4 avant impression des commandes et réceptions, filtres par période, dépôt, statut et recherche, pagination et cartes mobile.
-- Permissions serveur par dépôt ; le prix d’achat du catalogue n’est pas automatiquement modifié par une réception. Chaque achat conserve son prix effectif ; le dernier prix validé et son unité sont proposés lors de la saisie. Une réception issue d’une commande peut utiliser un prix réel différent du prix commandé avec autorisation.
+- Permissions serveur par dépôt ; le prix d’achat du catalogue n’est pas automatiquement modifié par une réception. Chaque achat conserve son prix effectif ; le prix du catalogue correspondant à l’unité ou au conditionnement sélectionné est proposé, accompagné du dernier prix validé et de son unité lorsqu’il existe. Une réception issue d’une commande peut utiliser un prix réel différent du prix commandé avec autorisation.
 
 ## P06 — Caisse journalière (validée)
 
@@ -91,7 +91,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 
 - Accueil commercial sur la journée de Bamako, filtres aujourd’hui/hier/avant-hier/7 jours/mois/période (366 jours maximum), vendeur et dépôt. Actualisation automatique toutes les 60 secondes et manuelle.
 - Chiffre d’affaires facturé/net des avoirs distinct des encaissements réels (ventes, règlements ultérieurs, remboursements). Crédit initial, dette actuelle totale et solde des factures de la période, états payées/partielles/impayées, proformas et alertes de stock/caisse.
-- Valeur actuelle des marchandises : quantité disponible × dernier coût d'achat validé en unité de base (sinon prix d'achat du catalogue), et quantité × prix de vente de base. Valeurs indicatives, prix manquants signalés ; ce n’est pas une valorisation FIFO ou au coût moyen pondéré.
+- Valeur actuelle des marchandises : quantité disponible × dernier coût d'achat validé en unité de base (sinon prix d'achat de base du catalogue, ou taux cohérent des conditionnements actifs explicitement tarifés si le prix de base manque), et quantité × prix de vente de base. Valeurs indicatives, prix manquants signalés ; ce n’est pas une valorisation FIFO ou au coût moyen pondéré.
 - Marge brute indicative : coûts figés lors de la vente à partir de P11, coûts récupérés lors des retours en bon état, avoirs déduits. Pas de reconstitution fictive des coûts historiques ; marge indisponible pour les périodes comportant des lignes sans coût connu. Ne représente pas le bénéfice net après dépenses.
 - Activité de chaque vendeur, ventes et proformas attribuées au créateur, encaissements au caissier ; liens vers les opérations. Rapports des marchandises vendues, ventes, proformas, règlements, avoirs et mouvements de caisse, recherche et pagination, export Excel, aperçu imprimable (PDF via le dialogue d’impression du navigateur).
 - Vérifications des droits et dépôts côté serveur, prix d'achat et marge protégés. Les états de paiement et la dette actuelle peuvent évoluer après la date de vente ; la caisse est calculée par date réelle du mouvement.

@@ -83,6 +83,11 @@ class PurchaseTests(TestCase):
         profile.warehouses.set([self.w]);self.client.force_login(worker)
         detail=self.client.get(f"/api/purchases/documents/{order['id']}/").json()["document"]
         self.assertNotIn("total",detail);self.assertNotIn("unit_price",detail["lines"][0])
+        found=self.client.get("/api/purchases/products/?q=Ampoule").json()["items"][0]
+        self.assertNotIn("purchase_price",found);self.assertNotIn("last_purchase",found)
+        for pack in found["packagings"]:
+            self.assertNotIn("purchase_price",pack)
+            self.assertNotIn("suggested_purchase_price",pack)
         self.assertEqual(self.client.get(f"/api/purchases/documents/{other['id']}/").status_code,404)
         self.assertEqual(self.client.get("/api/purchases/documents/?debts=true").status_code,403)
         receipt=self.receive(order,"1").json()["document"]
@@ -142,6 +147,27 @@ class PurchaseTests(TestCase):
             self.assertEqual(SupplierPayment.objects.filter(document_id=doc["id"]).count(),1 if int(expected)>0 else 0)
         self.assertEqual(self.balance(),40)
         self.assertEqual(self.initial_purchase("custom",amount="5001").status_code,400)
+    def test_pack_catalog_price_suggestion_and_real_receipt_cost(self):
+        from .costs import current_costs
+        from decimal import Decimal
+        self.p.purchase_price=300;self.p.save(update_fields=["purchase_price"])
+        self.pack.purchase_price=27000;self.pack.save(update_fields=["purchase_price"])
+        pq=Packaging.objects.create(product=self.p,name="Paquet",factor=12)
+        found=self.client.get("/api/purchases/products/?q=Ampoule").json()["items"][0]
+        packs={p["id"]:p for p in found["packagings"]}
+        self.assertEqual((packs[self.pack.pk]["purchase_price"],packs[self.pack.pk]["suggested_purchase_price"]),("27000","27000"))
+        self.assertEqual((packs[pq.pk]["purchase_price"],packs[pq.pk]["suggested_purchase_price"]),(None,"3600"))
+        # The catalogue suggestion never overwrites the actual receipt.
+        receipt=self.create(kind="receipt",qty="1")
+        self.assertEqual(receipt["total"],"5000")
+        self.assertEqual(self.review(receipt["id"]).status_code,200)
+        self.assertEqual(self.balance(),100)
+        self.pack.refresh_from_db();self.assertEqual(self.pack.purchase_price,27000)
+        self.assertEqual(current_costs([self.p.pk])[self.p.pk],Decimal("50"))
+        found=self.client.get("/api/purchases/products/?q=Ampoule").json()["items"][0]
+        self.assertEqual(found["last_purchase"]["price"],"5000")
+        self.assertEqual(found["packagings"][0]["suggested_purchase_price"],"27000")
+
     def test_latest_purchase_price_and_catalog_history(self):
         self.p.purchase_price=200;self.p.save(update_fields=["purchase_price"])
         first=self.initial_purchase("credit",price="200").json()["document"]

@@ -378,6 +378,27 @@ class SaleTests(TestCase):
         self.assertEqual(r["profit"]["gross_margin"],"2800");self.assertEqual(r["sales"]["returns"],"1800")
         self.assertEqual(r["cash"]["refund"],"1800")
 
+    def test_package_only_cost_and_ambiguous_catalog_rates_are_not_invented(self):
+        from .models import SaleLine
+        self.open()
+        self.carton.purchase_price=30000;self.carton.save(update_fields=["purchase_price"])
+        # A 100-piece package at 30,000 F defines a 300 F cost per base piece.
+        self.assertEqual(self.overview()["stock"]["purchase_value"],"300000")
+        s=self.sell(self.payload("10"))
+        self.assertEqual(SaleLine.objects.get(sale_id=s["id"]).cost_total,3000)
+        self.assertEqual(self.overview()["profit"]["gross_margin"],"3000")
+        self.pq.purchase_price=3600;self.pq.save(update_fields=["purchase_price"])
+        self.assertEqual(self.overview()["stock"]["purchase_value"],"297000")
+        self.pq.purchase_price=3500;self.pq.save(update_fields=["purchase_price"])
+        self.assertEqual(self.overview()["stock"]["missing_purchase"],1)
+        self.assertEqual(self.overview()["profit"]["gross_margin"],"3000")
+        second=self.sell(self.payload("2"))
+        self.assertIsNone(SaleLine.objects.get(sale_id=second["id"]).cost_total)
+        self.p.purchase_price=250;self.p.save(update_fields=["purchase_price"])
+        self.assertEqual(self.overview()["stock"]["purchase_value"],"247000")
+        self.assertIsNone(self.overview()["profit"]["gross_margin"])
+        self.assertEqual(SaleLine.objects.get(sale_id=s["id"]).cost_total,3000)
+
     def test_dashboard_last_received_pack_cost_and_legacy_unknown(self):
         from .models import Supplier,SaleLine
         self.open()

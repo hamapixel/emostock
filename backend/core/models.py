@@ -108,6 +108,7 @@ class Packaging(models.Model):
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="packagings")
     name = models.CharField(max_length=60)
     factor = models.DecimalField(max_digits=18, decimal_places=6)
+    purchase_price = models.DecimalField(max_digits=14, decimal_places=0, null=True, blank=True)
     sale_price = models.DecimalField(max_digits=14, decimal_places=0, null=True, blank=True)
     active = models.BooleanField(default=True)
     class Meta:
@@ -115,6 +116,7 @@ class Packaging(models.Model):
         constraints = [
             models.UniqueConstraint(models.functions.Lower("name"), models.F("product"), name="catalog_packaging_name_ci"),
             models.CheckConstraint(condition=models.Q(factor__gt=0),name="catalog_packaging_factor_positive"),
+            models.CheckConstraint(condition=models.Q(purchase_price__gte=0)|models.Q(purchase_price__isnull=True),name="catalog_packaging_purchase_nonnegative"),
             models.CheckConstraint(condition=models.Q(sale_price__gte=0)|models.Q(sale_price__isnull=True),name="catalog_packaging_sale_nonnegative"),
         ]
 

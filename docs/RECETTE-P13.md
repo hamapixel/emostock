@@ -28,6 +28,14 @@ Les deux tests de concurrence de `core.test_concurrency` doivent s'exécuter sur
 - Tester les interfaces à 320, 360, 390, 768 et 1366 px, clavier et tactile, jour et nuit, en particulier POS/proforma, Débiteurs, notifications et formulaires. Tester quantités, prix, montant reçu, crédit, documents multipage A4/A5, retours, achats, stocks, caisse et rapport par vendeur.
 - Vérifier notamment l'absence de débordement horizontal de la page, la lisibilité des montants et les boutons d'action. Mesurer le démarrage et la recherche POS sur le téléphone/PC cible avec un catalogue représentatif ; le build séparé par module n'est pas à lui seul une mesure de vitesse réelle.
 
+### Cohérence des prix par conditionnement
+
+- Faire une sauvegarde avant la mise à jour et vérifier que la migration additive `0019_packaging_purchase_price` est appliquée. Les prix, coefficients, stocks, ventes et achats existants sont conservés.
+- Produit de test : prix d'achat PCS 300 F, carton de 120 PCS. Sans prix d'achat explicite du carton, la commande et l'achat proposent 36 000 F ; avec un prix de 32 000 F, ils proposent 32 000 F. Tester aussi un prix explicite nul, puis laisser vide à nouveau.
+- Valider un achat à un prix réel différent : la dette et le document conservent ce prix, le stock augmente de 120 PCS par carton, le coût indicatif par PCS est issu de la réception validée. La modification ultérieure du catalogue ne réécrit ni la réception ni les coûts historiques des ventes.
+- Sans réception ni prix de base, un prix de conditionnement explicite fournit un coût indicatif uniquement si tous les conditionnements actifs tarifés ont le même taux par unité de base ; sinon le coût reste inconnu.
+- Vérifier création, modification, détail, import Excel ancien et nouveau, et absence de divulgation des coûts au vendeur non autorisé. Tester la saisie sur PC et mobile.
+
 ## 3. Sauvegarde et restauration
 
 - Dans Paramètres / Sauvegardes, lancer une sauvegarde, attendre son apparition et télécharger une copie. Vérifier les logs du service `backup` (voir README).
