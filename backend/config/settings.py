@@ -19,6 +19,8 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 ROOT_URLCONF = "config.urls"
+# Used by manage.py test only; production SecurityMiddleware remains unchanged.
+TEST_RUNNER = "core.test_runner.EmostockTestRunner"
 WSGI_APPLICATION = "config.wsgi.application"
 TEMPLATES = []
 if os.getenv("POSTGRES_HOST"):

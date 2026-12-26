@@ -1,4 +1,5 @@
 """Regression checks for private data, CSRF, roles and PWA endpoints."""
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 
@@ -6,6 +7,14 @@ from django.test import Client, TestCase, override_settings
 class SecurityBoundaryTests(TestCase):
     def setUp(self):
         self.owner = get_user_model().objects.create_superuser("owner-audit", password="Strong-test-password-2026")
+
+    def test_runner_allows_http_test_client_and_isolates_backup_paths(self):
+        self.assertFalse(settings.SECURE_SSL_REDIRECT)
+        self.assertEqual(self.client.get("/api/health/").status_code,200)
+        self.assertEqual(settings.BACKUP_DIRECTORY.parent,settings.BACKUP_CONTROL_DIRECTORY.parent)
+        self.assertTrue(settings.BACKUP_DIRECTORY.parent.name.startswith("emostock-tests-"))
+        self.assertTrue(settings.BACKUP_DIRECTORY.is_dir())
+        self.assertTrue(settings.BACKUP_CONTROL_DIRECTORY.is_dir())
 
     def test_every_api_response_is_not_cacheable(self):
         for path in ("/api/health/", "/api/manifest/", "/api/bootstrap/", "/api/logo/", "/api/backups/", "/api/document-header/"):

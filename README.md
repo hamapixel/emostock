@@ -244,6 +244,14 @@ docker compose exec frontend npm run test:pwa
 docker compose exec frontend npm run test:ui
 ```
 
+Pour tester le mode LAN sécurisé déjà démarré avec `ops/start-lan.ps1` (sans basculer le serveur en HTTP ni modifier `DJANGO_DEBUG`) :
+
+```powershell
+docker compose -f compose.production.yaml -f compose.lan-secure.yaml exec backend python manage.py test core
+```
+
+Le lanceur de tests isole les requêtes HTTP du client Django et les répertoires de sauvegarde dans le processus de test. Les tests de sécurité réactivent explicitement la redirection HTTPS pour la vérifier. La configuration du serveur reste inchangée ; la base PostgreSQL de test est séparée de la base active. Ne pas lancer les tests frontend dans le conteneur Nginx de production (Node n’y est pas installé).
+
 La composition par défaut est un environnement de **développement local**, exposé sur 127.0.0.1. Ne pas exposer Django runserver ni Vite preview sur Internet.
 
 ## Sauvegardes et restauration (Windows PowerShell)

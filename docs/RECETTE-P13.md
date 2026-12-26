@@ -16,6 +16,14 @@ docker compose exec frontend npm run test:pwa
 docker compose exec frontend npm run test:ui
 ```
 
+Sur le déploiement LAN sécurisé, utiliser les mêmes tests Django directement dans la composition en cours :
+
+```powershell
+docker compose -f compose.production.yaml -f compose.lan-secure.yaml exec backend python manage.py test core
+```
+
+Le lanceur de tests neutralise uniquement la redirection HTTPS du client HTTP interne pendant les tests et utilise des répertoires de sauvegarde temporaires. Le test de sécurité contrôle explicitement la redirection et les cookies sécurisés. Ne pas désactiver HTTPS ou modifier `DJANGO_DEBUG` pour résoudre une réponse 301 du client de test.
+
 Les deux tests de concurrence de `core.test_concurrency` doivent s'exécuter sur PostgreSQL (pas être ignorés). Vérifier séparément au besoin avec `docker compose exec backend python manage.py test core.test_concurrency -v 2`. Ils simulent deux utilisateurs vendant la dernière unité, puis deux utilisateurs soldant la même facture simultanément. Une seule opération doit réussir dans chaque scénario.
 
 ## 2. Recette métier, interface et permissions
