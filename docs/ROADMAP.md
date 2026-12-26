@@ -34,3 +34,6 @@
 - Recette P12 : importer un en-tête, vérifier l’aperçu A4/A5 sur desktop/mobile, imprimer un modèle et une vraie facture, télécharger une sauvegarde, restaurer une copie vers une nouvelle base et vérifier les données avant bascule. Tester également le démarrage local sur le build compilé, la navigation et le POS à plusieurs largeurs, puis l’accès LAN depuis un téléphone/autre PC. Tester le serveur HTTPS de production avant accès public.
 
 - Recette finale mobile : vérifier les onglets, cartes, filtres, POS et proformas (sélection, plusieurs lignes, crédit), retours, caisse, réglages, profil, mode nuit, impression A4/A5, à 320/360/390/768 px. Tester la coupure réseau, la reconnexion et l’installation PWA en HTTPS de confiance ; confirmer que les données commerciales ne sont jamais stockées dans Cache Storage.
+
+- P14 (fusionnée) : conditionnements et tarifs, création groupée et maintenance Excel, approvisionnement et validation des réceptions.
+- P15 (préparation) : instance dédiée sur VPS Coolify, configuration sans ports publiés, sauvegarde toutes les deux heures, copie externe chiffrée, contrôle public HTTPS, recette client et version v1.0.0 seulement après validation du domaine réel. Voir [DEPLOIEMENT-P15.md](DEPLOIEMENT-P15.md).

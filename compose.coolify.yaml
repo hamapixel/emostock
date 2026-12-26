@@ -1,0 +1,88 @@
+# Déploiement autonome Coolify/Traefik (aucun port publié sur l'hôte).
+# Affecter le domaine HTTPS à frontend, port interne 8080 seulement.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-emostock}
+      POSTGRES_USER: ${POSTGRES_USER:-emostock}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configurer POSTGRES_PASSWORD dans .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.production
+    restart: unless-stopped
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Configurer DJANGO_SECRET_KEY dans .env}
+      DJANGO_DEBUG: "0"
+      DJANGO_TRUST_PROXY: "1"
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_PROD_ALLOWED_HOSTS:?Configurer DJANGO_PROD_ALLOWED_HOSTS dont backend}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_PROD_CSRF_ORIGINS:?Configurer DJANGO_PROD_CSRF_ORIGINS en https}
+      POSTGRES_HOST: db
+      POSTGRES_DB: ${POSTGRES_DB:-emostock}
+      POSTGRES_USER: ${POSTGRES_USER:-emostock}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - backup_data:/backups:ro
+      - backup_control:/backup-control
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8000/api/health/',headers={'Host':'backend','X-Forwarded-Proto':'https'}), timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.production
+    restart: unless-stopped
+    expose:
+      - "8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "3", "-O", "/dev/null", "--header=Host: backend", "http://127.0.0.1:8080/api/health/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+  backup:
+    build:
+      context: ./ops
+      dockerfile: Dockerfile.backup
+    entrypoint: ["/bin/sh", "/ops/backup.sh", "schedule"]
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: ${POSTGRES_DB:-emostock}
+      POSTGRES_USER: ${POSTGRES_USER:-emostock}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-7200}
+    volumes:
+      - backup_data:/backups
+      - backup_control:/backup-control
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "sh", "/ops/backup-health.sh"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 60s
+volumes:
+  pgdata:
+  backup_control:
+  backup_data:

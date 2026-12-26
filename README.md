@@ -339,3 +339,9 @@ Cette opération exige une confirmation et invalide les sessions pour réinscrir
 - Dans la saisie d’un bon de commande ou achat direct, le bouton Conditionnement crée un conditionnement du produit sélectionné sans quitter la saisie (droits produits.view et products.edit requis). Le scanner clavier ou la saisie du code-barres exact sélectionne l'unité correspondante et ajoute une unité de ce conditionnement par scan. Si le même produit est déjà saisi dans une autre unité, regrouper manuellement dans une unité commune.
 - La réception d’une commande commence sans quantité présélectionnée. Saisir les quantités réelles ou utiliser Tout réceptionner explicitement ; les quantités en attente réservent le reliquat de réception. Le serveur bloque les dépassements, les stocks et les dettes ne changent qu'à la validation. Les paiements restent limités au total ou au reliquat.
 - Recette de volume : création de 10 000 références sur base de test, import et validation de 10 000 conditionnements en un fichier, recherche paginée et absence de stock créé. Ce test automatique ne remplace pas une mesure de performance réelle sur PostgreSQL/Docker et les appareils de la boutique.
+
+## P15 — Livraison sur VPS Coolify (configuration préparée)
+
+Pour une entreprise hébergée, utiliser le fichier autonome `compose.coolify.yaml`, sans port d’hôte ni proxy LAN. Coolify/Traefik affecte le domaine HTTPS au service frontend sur son port interne 8080. Les mêmes versions des applications, les volumes PostgreSQL et la séparation des sauvegardes sont conservés ; cadence par défaut 2 h. Le fichier `compose.production.yaml` et le mode LAN restent inchangés.
+
+Voir [P15 — Déploiement commercial](docs/DEPLOIEMENT-P15.md) pour l'installation, les secrets, la copie chiffrée externe (rclone crypt), la recette HTTPS, les restaurations et la livraison. Aucun déploiement ni stockage externe n'est configuré automatiquement ; effectuer la recette réelle avant de publier v1.0.0.
