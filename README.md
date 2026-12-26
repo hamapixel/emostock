@@ -200,16 +200,25 @@ HTTP sur le réseau local convient à une validation sur un réseau privé isol�
 
 ## Réseau local sécurisé et PWA (Windows / Android / iOS)
 
-Le mode HTTP précédent reste limité à la recette sur un réseau privé de confiance. Pour une installation réelle, utiliser la composition de production avec le proxy TLS local. Cette option nécessite Docker Compose 2.24+ et conserve les volumes existants. Sur Windows PowerShell, avec le véritable IPv4 du PC :
+Le mode HTTP précédent reste limité à la recette sur un réseau privé de confiance. Pour une installation réelle, utiliser la composition de production avec le proxy TLS local. Cette option nécessite Docker Compose 2.24+ et conserve les volumes existants. Depuis le dépôt, sous PowerShell Windows (Docker Desktop démarré et `.env` configuré) :
 
 ```powershell
-$env:LAN_IP = "192.168.1.21"
-$env:LAN_HTTPS_PORT = "8443"
-$env:DJANGO_PROD_ALLOWED_HOSTS = "localhost,127.0.0.1,backend,$env:LAN_IP"
-$env:DJANGO_PROD_CSRF_ORIGINS = "https://localhost:8443,https://${env:LAN_IP}:8443"
-docker compose -f compose.production.yaml -f compose.lan-secure.yaml up -d --build --wait --remove-orphans
-docker compose -f compose.production.yaml -f compose.lan-secure.yaml logs --tail 30 gateway
+# Première installation ou mise à jour des images, avec Internet si nécessaire :
+.\ops\start-lan.ps1 -Build
+# Démarrages suivants, même sans Internet (images déjà disponibles) :
+.\ops\start-lan.ps1
 ```
+
+Le script sélectionne l'IPv4 utilisable de la carte Wi-Fi et configure LAN_IP, HTTPS, les hôtes Django et les origines CSRF pour cette session PowerShell. Il ne modifie pas `.env`, ne change pas les règles du pare-feu et ne supprime aucun volume. Si votre carte s'appelle autrement, ajouter `-InterfaceAlias "Ethernet"` (ou son nom exact). Si plusieurs IPv4 sont présentes, ajouter `-LanIp "192.168.1.21"` avec l'une des adresses réellement affectées à la carte. Si aucune IPv4 utilisable n'est disponible, le script s'arrête au lieu de publier le service sur toutes les interfaces. Le port est 8443 par défaut (option `-HttpsPort`). Si la politique PowerShell bloque le script, vérifier son contenu et utiliser une politique autorisée pour ce script, sans désactiver globalement la protection.
+
+Nginx (1.28) résout dynamiquement le service `backend` via le DNS interne Docker ; la recréation de Django ne doit plus laisser le frontend bloqué sur une ancienne IP interne. Le frontend attend le backend sain, et la passerelle attend le frontend sain. La disponibilité est vérifiée par Compose ; vérifier ensuite HTTPS sur les appareils. Pour diagnostiquer dans la même session :
+
+```powershell
+docker compose -f compose.production.yaml -f compose.lan-secure.yaml ps
+docker compose -f compose.production.yaml -f compose.lan-secure.yaml logs --tail 40 backend frontend gateway
+```
+
+**Adresse stable recommandée en boutique :** réserver l'IPv4 du PC serveur dans le DHCP du routeur (sur la même carte réseau). L'application installée via IP conserve cette adresse. Ne pas choisir arbitrairement une IP statique ; une réservation évite les conflits. Après un changement de réseau (par exemple passage du routeur à un partage de connexion), relancer le script et utiliser l'adresse affichée, puis réinstaller la PWA si nécessaire. La même autorité CA est conservée tant que le volume `lan_tls_data` reste intact. Installer de préférence la PWA du PC hôte depuis `https://localhost:8443`. Le script est un démarrage LAN : il nécessite une interface réseau active ; il ne configure ni un service de démarrage Windows ni un mode hors serveur.
 
 Caddy crée sa propre autorité locale dans le volume privé `lan_tls_data`. Les appareils ne la connaissent pas initialement : **ne pas ignorer les avertissements du navigateur**. Extraire uniquement le certificat public de cette autorité depuis Docker après la première création :
 
