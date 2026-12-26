@@ -61,3 +61,23 @@ export function stockExcesses(lines:StockLine[]):Record<number,StockExcess>{
 export function stockIssue(excess:StockExcess){
  return 'Stock insuffisant : '+excess.name+'. Demandé : '+excess.requested+' '+excess.unit+' · Disponible : '+excess.available+' '+excess.unit+'.';
 }
+
+// A receipt can omit/zero a line, but cannot silently ignore malformed or excess quantities.
+export function receiptQuantityIssue(value:string,remaining:string):string{
+ if(value.trim()==='')return '';
+ const q=scaled(value),limit=scaled(remaining);
+ if(q===null||limit===null)return 'Saisissez une quantité positive valide (6 décimales maximum).';
+ if(q>limit)return 'Quantité supérieure au reliquat disponible : '+remaining.replace('.',',')+'.';
+ return '';
+}
+export function incrementScannedQuantity(value:string):string|null{
+ const q=scaled(value||'0');
+ if(q===null||q+SCALE>=1000000000000n*SCALE)return null;
+ const n=q+SCALE,whole=n/SCALE,dec=String(n%SCALE).padStart(6,'0').replace(/0+$/,'');
+ return String(whole)+(dec?'.'+dec:'');
+}
+
+// A warning, not a prohibition: a shop may deliberately discount below cost.
+export function priceBelowCost(sale:string|null|undefined,cost:string|null|undefined):boolean{
+ return !!sale&&!!cost&&/^\d{1,14}$/.test(sale)&&/^\d{1,14}$/.test(cost)&&BigInt(sale)<BigInt(cost);
+}

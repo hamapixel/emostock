@@ -162,3 +162,11 @@
   .purchase-payment-summary > div { min-width: 0; overflow-wrap: anywhere; }
   .purchase-pay-choices button { min-height: 44px; }
 }
+.purchase-scan-row {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.purchase-scan-row .input-wrap {flex:1 1 220px;min-width:0}
+.purchase-quick-pack {display:flex;align-items:center;gap:4px;font-size:.76rem;margin-top:5px;white-space:normal;text-align:left}
+.purchase-scan-fields {border:0;padding:0;margin:0;min-width:0;display:grid;gap:12px}
+.purchase-scan-fields>.secondary {justify-self:start}
+.purchase-modal .pack-price-warning {display:flex;align-items:center;gap:6px;color:var(--warning,#9a6700);font-size:.82rem}
+
+:root[data-theme=dark] .purchase-modal .pack-price-warning {color:#f5c777}

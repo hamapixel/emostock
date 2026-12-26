@@ -158,6 +158,7 @@ def validate_product(data,request,existing=None):
         # Archived conditionings remain addressable; never silently duplicate a historical identity.
         if any(x.name.casefold()==key and x.pk!=pid for x in existing_packs.values()):fail(f"Conditionnement déjà présent ou archivé : {pname}.")
         factor=amount(item.get("factor"),f"Coefficient {pname}",required=True,quantity=True,integer=not unit.allows_decimal,positive=True)
+        if old and (factor!=old.factor or pname!=old.name):fail("Libellé et coefficient d’un conditionnement existant protégés ; archivez-le et créez un nouveau libellé.")
         ppurchase=price_field(item,"purchase_price",f"prix d’achat ({pname})",request,"prices.purchase.edit",old.purchase_price if old else None)
         psale=price_field(item,"sale_price",f"prix de vente ({pname})",request,"prices.sale.edit",old.sale_price if old else None)
         pcode=barcode_value(item.get("barcode",""))
@@ -167,6 +168,7 @@ def validate_product(data,request,existing=None):
         active=item.get("active",True)
         if type(active) is not bool:fail("Statut de conditionnement invalide.")
         validated.append({"old":old,"name":pname,"factor":factor,"purchase_price":ppurchase,"sale_price":psale,"barcode":pcode,"active":active})
+    if len(existing_packs)+sum(v["old"] is None for v in validated)>30:fail("30 conditionnements maximum, archives incluses.")
     return {"name":name,"reference":reference,"category":category,"unit":unit,"description":description,
             "low_stock_threshold":threshold,"purchase_price":purchase,"sale_price":sale,"barcode":code,"packagings":validated}
 
@@ -307,7 +309,10 @@ def product_detail(request,pk):
         with transaction.atomic():
             p=Product.objects.select_for_update().filter(pk=pk).first()
             if not p:return error("Produit introuvable.",404)
-            p=save_product(validate_product(body(request),request,p),p)
+            data=body(request)
+            if data.get("expected_updated_at") and data["expected_updated_at"]!=p.updated_at.isoformat():
+                return error("Le produit a été modifié depuis son ouverture. Rouvrez sa fiche avant d’enregistrer.",409)
+            p=save_product(validate_product(data,request,p),p)
             log(request,"product.updated",{"id":p.pk,"reference":p.reference})
         return JsonResponse({"product":product_data(refreshed(pk),request)})
     except ValidationError as e:return validation_error(e)
@@ -411,7 +416,7 @@ def cell_text(cell,code=False):
     return str(val).strip()
 
 def excel_rows(sheet,headers,max_rows):
-    if sheet.max_column>len(headers)+3:fail(f"Colonnes inattendues dans {sheet.title}.")
+    if sheet.max_column is not None and sheet.max_column>len(headers)+3:fail(f"Colonnes inattendues dans {sheet.title}.")
     iterator=sheet.iter_rows(max_col=len(headers))
     first=next(iterator,None)
     if not first or [cell_text(c) for c in first]!=headers:fail(f"En-têtes incorrects dans {sheet.title}. Téléchargez le modèle.")

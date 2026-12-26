@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {join} from 'node:path';
-import {transform} from 'esbuild';
+import {transform,build} from 'esbuild';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 async function component(relative,run){
@@ -123,4 +123,44 @@ test('package purchase prices prioritize explicit amounts, round exact FCFA conv
  assert.equal(m.calculatedPackPurchasePrice('99999999999999','2'),'');
  assert.equal(m.calculatedPackPurchasePrice('300','0'),'');
  assert.equal(m.calculatedPackPurchasePrice('300','-2'),'');
+}));
+
+test('receipt limits use exact decimal comparison and scanners increment one packaging',async()=>component('commercialLimits.ts',m=>{
+ assert.equal(m.receiptQuantityIssue('','40'),'');
+ assert.equal(m.receiptQuantityIssue('0','40'),'');
+ assert.equal(m.receiptQuantityIssue('40','40'),'');
+ assert.match(m.receiptQuantityIssue('40.000001','40'),/supérieure/);
+ assert.equal(m.receiptQuantityIssue('0,3','0.3'),'');
+ for(const invalid of ['-1','1e2','abc','0.0000001'])assert.notEqual(m.receiptQuantityIssue(invalid,'40'),'');
+ assert.equal(m.incrementScannedQuantity(''),'1');
+ assert.equal(m.incrementScannedQuantity('0,25'),'1.25');
+ assert.equal(m.incrementScannedQuantity('999999999999'),null);
+ assert.equal(m.priceBelowCost('35000','36000'),true);
+ assert.equal(m.priceBelowCost('35000','32000'),false);
+ assert.equal(m.priceBelowCost('35000',null),false);
+}));
+
+async function bundledComponent(relative,run){
+ const dir=await mkdtemp(fileURLToPath(new URL('../.ui-test-',import.meta.url)));
+ try{
+  const file=join(dir,'bundle.mjs');
+  await build({entryPoints:[fileURLToPath(new URL('../src/'+relative,import.meta.url))],outfile:file,bundle:true,format:'esm',platform:'node',jsx:'automatic',external:['react','react-dom','react/jsx-runtime','sweetalert2','lucide-react'],loader:{'.css':'empty'}});
+  await run(await import(pathToFileURL(file).href));
+ }finally{await rm(dir,{recursive:true,force:true})}
+}
+test('mass catalogue offers Excel and purchase prices only with assigned permissions',async()=>bundledComponent('components/CatalogMaintenance.tsx',m=>{
+ const base={username:'employee',name:'Test',role:'Employé',is_owner:false};
+ const props={categories:[],onBack:()=>{},onSaved:()=>{}};
+ const employee=renderToStaticMarkup(createElement(m.default,{...props,user:{...base,permissions:['products.edit','products.view']}}));
+ assert.match(employee,/Ajout groupé/);assert.match(employee,/Vérifier le lot/);
+ assert.doesNotMatch(employee,/Maintenance Excel|Prix d’achat commun|Prix de vente commun/);
+ const owner=renderToStaticMarkup(createElement(m.default,{...props,user:{...base,is_owner:true,permissions:[]}}));
+ assert.match(owner,/Maintenance Excel/);assert.match(owner,/Prix d’achat commun/);assert.match(owner,/Prix de vente commun/);
+}));
+test('quick packaging creation respects price permissions and identifies the product',async()=>bundledComponent('components/QuickPackaging.tsx',m=>{
+ const props={product:{id:1,name:'Ampoule',unit:'PCS'},onClose:()=>{},onSaved:()=>{}};
+ const html=renderToStaticMarkup(createElement(m.default,{...props,user:{is_owner:false,permissions:['products.view','products.edit']}}));
+ assert.match(html,/Nouveau conditionnement/);assert.match(html,/Ampoule/);assert.match(html,/Coefficient/);
+ assert.doesNotMatch(html,/Prix d’achat|Prix de vente/);
+ assert.match(renderToStaticMarkup(createElement(m.default,{...props,user:{is_owner:true,permissions:[]}})),/Prix d’achat/);
 }));

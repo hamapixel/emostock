@@ -11,7 +11,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
-from .models import Supplier, PurchaseDocument, PurchaseLine, SupplierPayment, Product, Packaging, Warehouse, StockDocument, StockDocumentLine
+from .models import Supplier, PurchaseDocument, PurchaseLine, SupplierPayment, Product, Packaging, CatalogBarcode, Warehouse, StockDocument, StockDocumentLine
 from .catalog import allowed, forbidden, amount, decimal_text as dt, str_field, log, fail
 from .costs import suggested_pack_purchase
 from .employees import paginate
@@ -153,8 +153,17 @@ def supplier_detail(request,pk):
 def products(request):
     if not read(request):return forbidden()
     q=Product.objects.filter(active=True).select_related("unit").prefetch_related("packagings")
+    exact=request.GET.get("barcode")
+    matched_pack_id=None
+    if exact is not None:
+        code=exact.strip()
+        if not code or len(code)>80:return JsonResponse({"items":[]})
+        record=CatalogBarcode.objects.select_related("packaging").filter(code=code).first()
+        if not record or (record.packaging_id and not record.packaging.active):return JsonResponse({"items":[]})
+        matched_pack_id=record.packaging_id
+        q=q.filter(pk=record.product_id or record.packaging.product_id)
     search=request.GET.get("q","").strip()[:150]
-    if search:q=q.filter(Q(name__icontains=search)|Q(reference__icontains=search)|Q(barcode_record__code__icontains=search)|Q(packagings__barcode_record__code__icontains=search)).distinct()
+    if search and exact is None:q=q.filter(Q(name__icontains=search)|Q(reference__icontains=search)|Q(barcode_record__code__icontains=search)|Q(packagings__barcode_record__code__icontains=search)).distinct()
     if financial(request):
         latest=PurchaseLine.objects.filter(product_id=OuterRef("pk"),document__kind=K.RECEIPT,document__status=S.VALIDATED,document__warehouse__in=scope(request.user)).order_by("-document__reviewed_at","-id")
         q=q.annotate(last_price=Subquery(latest.values("unit_price")[:1]),last_factor=Subquery(latest.values("factor")[:1]),last_unit=Subquery(latest.values("unit_label")[:1]))
@@ -173,7 +182,7 @@ def products(request):
             row["purchase_price"]=dt(p.purchase_price)
             row["last_purchase"]={"price":dt(p.last_price),"factor":dt(p.last_factor),"unit":p.last_unit} if p.last_price is not None else None
         result.append(row)
-    return JsonResponse({"items":result})
+    return JsonResponse({"items":result,**({"matched_pack_id":matched_pack_id} if exact is not None else {})})
 
 def make_lines(document,rows,order=None,allow_price_override=False):
     if not isinstance(rows,list) or not 1<=len(rows)<=100 or any(not isinstance(r,dict) for r in rows):fail("Ajoutez entre 1 et 100 lignes valides.")
