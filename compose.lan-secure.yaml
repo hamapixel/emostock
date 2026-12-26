@@ -18,7 +18,7 @@ services:
       - lan_tls_config:/config
     depends_on:
       frontend:
-        condition: service_started
+        condition: service_healthy
 volumes:
   lan_tls_data:
   lan_tls_config:

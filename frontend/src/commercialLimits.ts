@@ -18,6 +18,23 @@ function scaled(raw:string):bigint|null{
  const [whole,fraction='']=normalized.split('.');
  return BigInt(whole)*SCALE+BigInt(fraction.padEnd(6,'0'));
 }
+// Catalogue suggestion. Match server Decimal HALF_UP and the 14-digit FCFA limit.
+export function calculatedPackPurchasePrice(base:string|null|undefined,factor:string):string{
+ const q=scaled(factor);
+ if(q===null||q<=0n||base==null||!/^\d{1,14}(?:[.,]0+)?$/.test(base))return '';
+ const value=(q*BigInt(base.split(/[.,]/)[0])+SCALE/2n)/SCALE;
+ return value<100000000000000n?String(value):'';
+}
+type PurchaseProduct={purchase_price?:string|null;packagings:{id:number;factor:string;purchase_price?:string|null;suggested_purchase_price?:string|null}[]};
+export function purchasePriceFor(product:PurchaseProduct|null,pack:string):string{
+ if(!product)return '';
+ if(!pack)return product.purchase_price??'';
+ const p=product.packagings.find(x=>String(x.id)===pack);
+ if(!p)return '';
+ // An explicitly stored zero is valid, unlike a missing price.
+ if(p.purchase_price!=null&&p.purchase_price!=='')return p.purchase_price;
+ return p.suggested_purchase_price===undefined?calculatedPackPurchasePrice(product.purchase_price,p.factor):p.suggested_purchase_price??'';
+}
 // Match server Decimal HALF_UP for initial purchase estimates.
 export function roundFcfaLine(quantity:string,price:string):number{
  const q=scaled(quantity||'0');

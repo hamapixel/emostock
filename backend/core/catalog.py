@@ -17,6 +17,7 @@ from .models import Category, Unit, Product, Packaging, CatalogBarcode, AuditEve
 from .permissions import has_permission
 from .employees import paginate
 from .views import body, error
+from .costs import suggested_pack_purchase
 
 def allowed(request,*rights):
     return all(has_permission(request.user,r) for r in rights)
@@ -78,16 +79,21 @@ def category_data(c):
 def unit_data(u):
     return {"id":u.pk,"code":u.code,"name":u.name,"allows_decimal":u.allows_decimal,"active":u.active}
 
-def pack_data(p):
-    return {"id":p.pk,"name":p.name,"factor":decimal_text(p.factor),"sale_price":decimal_text(p.sale_price),"barcode":barcode_of(p),"active":p.active}
+def pack_data(p,show_purchase=False,base_price=None):
+    data={"id":p.pk,"name":p.name,"factor":decimal_text(p.factor),"sale_price":decimal_text(p.sale_price),"barcode":barcode_of(p),"active":p.active}
+    if show_purchase:
+        data["purchase_price"]=decimal_text(p.purchase_price)
+        data["suggested_purchase_price"]=decimal_text(suggested_pack_purchase(p.purchase_price,base_price,p.factor))
+    return data
 
 def product_data(p,request,full=True):
     data={"id":p.pk,"reference":p.reference,"name":p.name,"category_id":p.category_id,"category":p.category.name,
           "unit_id":p.unit_id,"unit":p.unit.code,"allows_decimal":p.unit.allows_decimal,
           "description":p.description,"sale_price":decimal_text(p.sale_price),"barcode":barcode_of(p),
           "low_stock_threshold":decimal_text(p.low_stock_threshold),"active":p.active,"updated_at":p.updated_at.isoformat()}
-    if allowed(request,"prices.purchase.view"):data["purchase_price"]=decimal_text(p.purchase_price)
-    if full:data["packagings"]=[pack_data(x) for x in p.packagings.all()]
+    show_purchase=allowed(request,"prices.purchase.view")
+    if show_purchase:data["purchase_price"]=decimal_text(p.purchase_price)
+    if full:data["packagings"]=[pack_data(x,show_purchase,p.purchase_price) for x in p.packagings.all()]
     else:data["packaging_count"]=sum(1 for x in p.packagings.all() if x.active)
     return data
 
@@ -152,6 +158,7 @@ def validate_product(data,request,existing=None):
         # Archived conditionings remain addressable; never silently duplicate a historical identity.
         if any(x.name.casefold()==key and x.pk!=pid for x in existing_packs.values()):fail(f"Conditionnement déjà présent ou archivé : {pname}.")
         factor=amount(item.get("factor"),f"Coefficient {pname}",required=True,quantity=True,integer=not unit.allows_decimal,positive=True)
+        ppurchase=price_field(item,"purchase_price",f"prix d’achat ({pname})",request,"prices.purchase.edit",old.purchase_price if old else None)
         psale=price_field(item,"sale_price",f"prix de vente ({pname})",request,"prices.sale.edit",old.sale_price if old else None)
         pcode=barcode_value(item.get("barcode",""))
         if pcode and pcode in codes:fail(f"Code-barres répété : {pcode}.")
@@ -159,7 +166,7 @@ def validate_product(data,request,existing=None):
         check_barcode(pcode,pack=old)
         active=item.get("active",True)
         if type(active) is not bool:fail("Statut de conditionnement invalide.")
-        validated.append({"old":old,"name":pname,"factor":factor,"sale_price":psale,"barcode":pcode,"active":active})
+        validated.append({"old":old,"name":pname,"factor":factor,"purchase_price":ppurchase,"sale_price":psale,"barcode":pcode,"active":active})
     return {"name":name,"reference":reference,"category":category,"unit":unit,"description":description,
             "low_stock_threshold":threshold,"purchase_price":purchase,"sale_price":sale,"barcode":code,"packagings":validated}
 
@@ -360,19 +367,20 @@ def bulk(request):
     except IntegrityError:return error("Un doublon a été créé entre la vérification et la validation. Vérifiez de nouveau.",409)
 
 PRODUCT_HEADERS=["Référence","Désignation","Catégorie","Unité","Code-barres","Prix achat","Prix vente","Seuil faible","Description"]
-PACK_HEADERS=["Référence produit","Conditionnement","Coefficient","Prix vente","Code-barres"]
+LEGACY_PACK_HEADERS=["Référence produit","Conditionnement","Coefficient","Prix vente","Code-barres"]
+PACK_HEADERS=["Référence produit","Conditionnement","Coefficient","Prix achat","Prix vente","Code-barres"]
 
 @require_GET
 def template(request):
     if not allowed(request,"products.view","products.create","products.import"):return forbidden()
     wb=Workbook();ws=wb.active;ws.title="Produits";ws.append(PRODUCT_HEADERS)
     pack=wb.create_sheet("Conditionnements");pack.append(PACK_HEADERS)
-    for sheet,widths in [(ws,[20,33,24,16,23,18,18,18,40]),(pack,[23,25,18,18,23])]:
+    for sheet,widths in [(ws,[20,33,24,16,23,18,18,18,40]),(pack,[23,25,18,18,18,23])]:
         sheet.freeze_panes="A2";sheet.auto_filter.ref=sheet.dimensions
         for c,w in zip(sheet[1],widths):
             c.font=Font(bold=True,color="FFFFFF");c.fill=PatternFill("solid",fgColor="0B6B54");sheet.column_dimensions[c.column_letter].width=w
         # Codes / references: text formatting to preserve leading zeroes.
-        for col in (("A","E") if sheet==ws else ("A","E")):
+        for col in (("A","E") if sheet==ws else ("A","F")):
             for row in range(2,202):sheet[f"{col}{row}"].number_format="@"
     instructions=wb.create_sheet("Instructions")
     for line in [
@@ -380,6 +388,7 @@ def template(request):
         "Renseigner les noms exacts des catégories et les codes unités du logiciel.",
         "Conditionnements : une ligne par conditionnement, référence identique à Produits.",
         "Coefficient = quantité dans l’unité de base ; prix en FCFA entiers.",
+        "Prix achat du conditionnement facultatif : si vide, prix de base × coefficient (arrondi au franc).",
         "Ne pas utiliser de formules. Les prix peuvent rester vides selon vos permissions.",
         "Exemple : unité PCS, carton coefficient 100, paquet coefficient 12.",
         "Les feuilles Produits et Conditionnements doivent conserver les entêtes.",
@@ -436,10 +445,15 @@ def excel_preview(request):
             refs[ref]=row;rows.append(row)
         if not rows:fail("Aucun produit à importer.")
         if "Conditionnements" in wb.sheetnames:
-            for line,c in excel_rows(wb["Conditionnements"],PACK_HEADERS,6000):
+            sheet=wb["Conditionnements"]
+            first=next(sheet.iter_rows(min_row=1,max_row=1,max_col=len(PACK_HEADERS)),())
+            header=[cell_text(c) for c in first]
+            legacy=header==LEGACY_PACK_HEADERS+[""]
+            for line,c in excel_rows(sheet,LEGACY_PACK_HEADERS if legacy else PACK_HEADERS,6000):
                 ref=c[0].upper()
                 if ref not in refs:fail(f"Conditionnements ligne {line} : référence inconnue {ref}.")
-                refs[ref]["packagings"].append({"name":c[1],"factor":c[2],"sale_price":c[3],"barcode":c[4],"active":True})
+                purchase,sale,barcode=("",c[3],c[4]) if legacy else (c[3],c[4],c[5])
+                refs[ref]["packagings"].append({"name":c[1],"factor":c[2],"purchase_price":purchase,"sale_price":sale,"barcode":barcode,"active":True})
         results,_=bulk_validate(rows,request)
         return JsonResponse({"rows":rows,"results":results,"valid":sum(not r["errors"] for r in results)})
     except ValidationError as e:return validation_error(e)

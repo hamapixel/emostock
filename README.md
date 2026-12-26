@@ -14,7 +14,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 
 ## P03 — Catalogue (validée)
 
-- Produits, catégories, unités de base (PCS, KG, M, L, G, M²), conditionnements par produit et prix en FCFA entiers.
+- Produits, catégories, unités de base (PCS, KG, M, L, G, M²), conditionnements par produit et prix en FCFA entiers. Chaque conditionnement dispose de ses propres prix d’achat et de vente. Si le prix d’achat est vide, le prix de base × coefficient, arrondi au franc, est proposé lorsque disponible ; zéro est un prix explicite. Les anciens modèles Excel restent importables.
 - Recherche par nom/référence/code-barres, filtres, pagination, fiche détaillée et archivage sans suppression.
 - Ajout individuel et multiligne, modèle Excel (.xlsx) à deux feuilles (Produits et Conditionnements), prévisualisation/édition, validation atomique de 200 produits maximum.
 - Contrôle global des doublons et des codes-barres, PCS entiers et unités décimales ; prix d’achat masqués et tarifs contrôlés par autorisation.
@@ -40,7 +40,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 - Règlements complets ou partiels rattachés à un achat validé, avec historique et protection contre les paiements en double ou le dépassement du reliquat. Dès la saisie de la réception, choix Tout / Moitié / Autre / Crédit ; le règlement initial est enregistré atomiquement à la validation, par un utilisateur autorisé. Pas d’acompte avant réception ; le journal de caisse est intégré en P06 pour les nouveaux règlements.
 - Prix unitaires FCFA par unité/conditionnement et total de ligne arrondi au franc le plus proche ; les prix et dettes sont masqués sans le droit de voir les prix d'achat.
 - Aperçus A4 avant impression des commandes et réceptions, filtres par période, dépôt, statut et recherche, pagination et cartes mobile.
-- Permissions serveur par dépôt ; le prix d’achat du catalogue n’est pas automatiquement modifié par une réception. Chaque achat conserve son prix effectif ; le dernier prix validé et son unité sont proposés lors de la saisie. Une réception issue d’une commande peut utiliser un prix réel différent du prix commandé avec autorisation.
+- Permissions serveur par dépôt ; le prix d’achat du catalogue n’est pas automatiquement modifié par une réception. Chaque achat conserve son prix effectif ; le prix du catalogue correspondant à l’unité ou au conditionnement sélectionné est proposé, accompagné du dernier prix validé et de son unité lorsqu’il existe. Une réception issue d’une commande peut utiliser un prix réel différent du prix commandé avec autorisation.
 
 ## P06 — Caisse journalière (validée)
 
@@ -91,7 +91,7 @@ Gestion commerciale **mono-entreprise, multi-utilisateur**, sans SaaS ni abonnem
 
 - Accueil commercial sur la journée de Bamako, filtres aujourd’hui/hier/avant-hier/7 jours/mois/période (366 jours maximum), vendeur et dépôt. Actualisation automatique toutes les 60 secondes et manuelle.
 - Chiffre d’affaires facturé/net des avoirs distinct des encaissements réels (ventes, règlements ultérieurs, remboursements). Crédit initial, dette actuelle totale et solde des factures de la période, états payées/partielles/impayées, proformas et alertes de stock/caisse.
-- Valeur actuelle des marchandises : quantité disponible × dernier coût d'achat validé en unité de base (sinon prix d'achat du catalogue), et quantité × prix de vente de base. Valeurs indicatives, prix manquants signalés ; ce n’est pas une valorisation FIFO ou au coût moyen pondéré.
+- Valeur actuelle des marchandises : quantité disponible × dernier coût d'achat validé en unité de base (sinon prix d'achat de base du catalogue, ou taux cohérent des conditionnements actifs explicitement tarifés si le prix de base manque), et quantité × prix de vente de base. Valeurs indicatives, prix manquants signalés ; ce n’est pas une valorisation FIFO ou au coût moyen pondéré.
 - Marge brute indicative : coûts figés lors de la vente à partir de P11, coûts récupérés lors des retours en bon état, avoirs déduits. Pas de reconstitution fictive des coûts historiques ; marge indisponible pour les périodes comportant des lignes sans coût connu. Ne représente pas le bénéfice net après dépenses.
 - Activité de chaque vendeur, ventes et proformas attribuées au créateur, encaissements au caissier ; liens vers les opérations. Rapports des marchandises vendues, ventes, proformas, règlements, avoirs et mouvements de caisse, recherche et pagination, export Excel, aperçu imprimable (PDF via le dialogue d’impression du navigateur).
 - Vérifications des droits et dépôts côté serveur, prix d'achat et marge protégés. Les états de paiement et la dette actuelle peuvent évoluer après la date de vente ; la caisse est calculée par date réelle du mouvement.
@@ -200,16 +200,25 @@ HTTP sur le réseau local convient à une validation sur un réseau privé isol�
 
 ## Réseau local sécurisé et PWA (Windows / Android / iOS)
 
-Le mode HTTP précédent reste limité à la recette sur un réseau privé de confiance. Pour une installation réelle, utiliser la composition de production avec le proxy TLS local. Cette option nécessite Docker Compose 2.24+ et conserve les volumes existants. Sur Windows PowerShell, avec le véritable IPv4 du PC :
+Le mode HTTP précédent reste limité à la recette sur un réseau privé de confiance. Pour une installation réelle, utiliser la composition de production avec le proxy TLS local. Cette option nécessite Docker Compose 2.24+ et conserve les volumes existants. Depuis le dépôt, sous PowerShell Windows (Docker Desktop démarré et `.env` configuré) :
 
 ```powershell
-$env:LAN_IP = "192.168.1.21"
-$env:LAN_HTTPS_PORT = "8443"
-$env:DJANGO_PROD_ALLOWED_HOSTS = "localhost,127.0.0.1,backend,$env:LAN_IP"
-$env:DJANGO_PROD_CSRF_ORIGINS = "https://localhost:8443,https://127.0.0.1:8443,https://${env:LAN_IP}:8443"
-docker compose -f compose.production.yaml -f compose.lan-secure.yaml up -d --build --wait --remove-orphans
-docker compose -f compose.production.yaml -f compose.lan-secure.yaml logs --tail 30 gateway
+# Première installation ou mise à jour des images, avec Internet si nécessaire :
+.\ops\start-lan.ps1 -Build
+# Démarrages suivants, même sans Internet (images déjà disponibles) :
+.\ops\start-lan.ps1
 ```
+
+Le script sélectionne l'IPv4 utilisable de la carte Wi-Fi et configure LAN_IP, HTTPS, les hôtes Django et les origines CSRF pour cette session PowerShell. Il ne modifie pas `.env`, ne change pas les règles du pare-feu et ne supprime aucun volume. Si votre carte s'appelle autrement, ajouter `-InterfaceAlias "Ethernet"` (ou son nom exact). Si plusieurs IPv4 sont présentes, ajouter `-LanIp "192.168.1.21"` avec l'une des adresses réellement affectées à la carte. Si aucune IPv4 utilisable n'est disponible, le script s'arrête au lieu de publier le service sur toutes les interfaces. Le port est 8443 par défaut (option `-HttpsPort`). Si la politique PowerShell bloque le script, vérifier son contenu et utiliser une politique autorisée pour ce script, sans désactiver globalement la protection.
+
+Nginx (1.28) résout dynamiquement le service `backend` via le DNS interne Docker ; la recréation de Django ne doit plus laisser le frontend bloqué sur une ancienne IP interne. Le frontend attend le backend sain, et la passerelle attend le frontend sain. La disponibilité est vérifiée par Compose ; vérifier ensuite HTTPS sur les appareils. Pour diagnostiquer dans la même session :
+
+```powershell
+docker compose -f compose.production.yaml -f compose.lan-secure.yaml ps
+docker compose -f compose.production.yaml -f compose.lan-secure.yaml logs --tail 40 backend frontend gateway
+```
+
+**Adresse stable recommandée en boutique :** réserver l'IPv4 du PC serveur dans le DHCP du routeur (sur la même carte réseau). L'application installée via IP conserve cette adresse. Ne pas choisir arbitrairement une IP statique ; une réservation évite les conflits. Après un changement de réseau (par exemple passage du routeur à un partage de connexion), relancer le script et utiliser l'adresse affichée, puis réinstaller la PWA si nécessaire. La même autorité CA est conservée tant que le volume `lan_tls_data` reste intact. Installer de préférence la PWA du PC hôte depuis `https://localhost:8443`. Le script est un démarrage LAN : il nécessite une interface réseau active ; il ne configure ni un service de démarrage Windows ni un mode hors serveur.
 
 Caddy crée sa propre autorité locale dans le volume privé `lan_tls_data`. Les appareils ne la connaissent pas initialement : **ne pas ignorer les avertissements du navigateur**. Extraire uniquement le certificat public de cette autorité depuis Docker après la première création :
 
@@ -219,7 +228,7 @@ docker compose -f compose.production.yaml -f compose.lan-secure.yaml cp gateway:
 
 Vérifier l’origine du certificat (il doit venir de votre propre conteneur). Sur le PC, importer ce certificat dans les autorités de confiance de votre compte Windows si vous acceptez de faire confiance à cette autorité locale : `certutil -user -addstore Root "$env:TEMP\emostock-lan-root.crt"`. Sur Android ou iOS, transférer **uniquement le certificat public** sur un appareil de confiance, puis l’importer comme autorité CA dans les réglages système ; sur iOS activer aussi sa confiance complète dans Réglages > Général > Informations > Réglages des certificats. Les menus exacts dépendent du système et certains appareils administrés bloquent les CA locales. Ne jamais partager les clés privées de Caddy ni installer une autorité obtenue auprès d’un tiers. Protéger le PC et ses volumes ; retirer cette autorité des appareils si le serveur est retiré ou compromis.
 
-Accéder ensuite à `https://localhost:8443` sur le PC ou `https://192.168.1.21:8443` sur le téléphone. Vérifier qu'aucun avertissement de certificat n'apparaît. Installer via le menu du compte si le navigateur propose l’installation, ou via « Ajouter à l’écran d’accueil » dans le navigateur. Autoriser TCP 8443 dans le pare-feu Windows uniquement sur réseau privé, sous-réseau local, si nécessaire ; aucune redirection Internet. Les ports du backend, de la base et du frontend HTTP ne sont pas publiés dans cette composition.
+Accéder ensuite à `https://localhost:8443` sur le PC ou `https://192.168.1.21:8443` sur le téléphone (adapter à LAN_IP). Caddy sélectionne le certificat de LAN_IP en l'absence de SNI, nécessaire pour les connexions HTTPS par IP à travers Docker. Utiliser localhost plutôt que 127.0.0.1 pour la connexion locale HTTPS ; une connexion TLS par IP sans SNI reçoit le certificat de LAN_IP. Ne pas désactiver la validation du certificat. Pour contrôler la configuration : `docker compose -f compose.production.yaml -f compose.lan-secure.yaml exec gateway caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`. Vérifier qu'aucun avertissement de certificat n'apparaît. Installer via le menu du compte si le navigateur propose l’installation, ou via « Ajouter à l’écran d’accueil » dans le navigateur. Autoriser TCP 8443 dans le pare-feu Windows uniquement sur réseau privé, sous-réseau local, si nécessaire ; aucune redirection Internet. Les ports du backend, de la base et du frontend HTTP ne sont pas publiés dans cette composition.
 
 Le service worker conserve uniquement du code JS/CSS public et une page statique de secours. Il ne conserve pas les clients, sessions, factures, stocks, sauvegardes ou paiements. Les mises à jour attendent la fermeture des anciens onglets pour ne pas interrompre le POS. En cas de perte du serveur, le bandeau de connexion s’affiche ; la vente n'est jamais rejouée automatiquement. Si une écriture a été envoyée et que sa réponse est perdue, vérifier l’historique avant toute nouvelle saisie. Internet coupé mais serveur accessible sur le Wi-Fi : toutes les opérations restent utilisables. Appareil réellement isolé du serveur : aucune écriture commerciale hors ligne n’est validée.
 

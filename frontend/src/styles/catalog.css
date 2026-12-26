@@ -44,6 +44,52 @@
   grid-template-columns: repeat(4,minmax(0,1fr));
   gap: 12px
 }
+@media(min-width:1101px) {
+  .pack-grid.with-purchase {
+    grid-template-columns: repeat(5,minmax(0,1fr))
+  }
+}
+.pack-grid > label {
+  min-width: 0;
+}
+.pack-price-hint {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-weight: normal;
+  font-size: .72rem;
+  overflow-wrap: anywhere;
+}
+.lookup-row.pack-detail-row {
+  display: grid;
+  grid-template-columns: auto minmax(0,1.5fr) minmax(0,1.5fr) auto;
+}
+.pack-detail-prices {
+  display: flex;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+.pack-detail-prices > div {
+  flex: 1 1 95px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lookup-row .pack-detail-prices small {
+  margin: 0 0 4px;
+}
+@media(max-width:760px) {
+  .lookup-row.pack-detail-row {
+    grid-template-columns: auto minmax(0,1fr) auto;
+  }
+  .pack-detail-row > .employee-badge {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .pack-detail-prices {
+    grid-column: 2/-1;
+    grid-row: 2;
+  }
+}
 .pack-grid .input-wrap {
   background: var(--panel)
 }

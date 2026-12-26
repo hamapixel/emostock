@@ -13,6 +13,7 @@ from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from .models import Supplier, PurchaseDocument, PurchaseLine, SupplierPayment, Product, Packaging, Warehouse, StockDocument, StockDocumentLine
 from .catalog import allowed, forbidden, amount, decimal_text as dt, str_field, log, fail
+from .costs import suggested_pack_purchase
 from .employees import paginate
 from .stock import scope, warehouse_data, as_id, fail_response, name, assign_document_reference, apply_stock
 from .views import body, error, brand, brand_data
@@ -159,8 +160,16 @@ def products(request):
         q=q.annotate(last_price=Subquery(latest.values("unit_price")[:1]),last_factor=Subquery(latest.values("factor")[:1]),last_unit=Subquery(latest.values("unit_label")[:1]))
     result=[]
     for p in q[:30]:
-        row={"id":p.pk,"name":p.name,"reference":p.reference,"unit":p.unit.code,"packagings":[{"id":v.pk,"name":v.name,"factor":dt(v.factor)} for v in p.packagings.all() if v.active]}
-        if financial(request):
+        row={"id":p.pk,"name":p.name,"reference":p.reference,"unit":p.unit.code,"packagings":[]}
+        show_purchase=financial(request)
+        for v in p.packagings.all():
+            if not v.active:continue
+            pack={"id":v.pk,"name":v.name,"factor":dt(v.factor)}
+            if show_purchase:
+                pack["purchase_price"]=dt(v.purchase_price)
+                pack["suggested_purchase_price"]=dt(suggested_pack_purchase(v.purchase_price,p.purchase_price,v.factor))
+            row["packagings"].append(pack)
+        if show_purchase:
             row["purchase_price"]=dt(p.purchase_price)
             row["last_purchase"]={"price":dt(p.last_price),"factor":dt(p.last_factor),"unit":p.last_unit} if p.last_price is not None else None
         result.append(row)
