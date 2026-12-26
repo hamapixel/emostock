@@ -49,11 +49,13 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+        restart: true
     healthcheck:
       test: ["CMD", "wget", "-q", "-T", "3", "-O", "/dev/null", "--header=Host: backend", "http://127.0.0.1:8080/api/health/"]
       interval: 10s
       timeout: 5s
       retries: 10
+      start_period: 30s
   backup:
     image: postgres:17-alpine
     entrypoint: ["/bin/sh", "/ops/backup.sh", "schedule"]
