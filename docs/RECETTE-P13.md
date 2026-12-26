@@ -59,3 +59,10 @@ Suivre le mode **Réseau local sécurisé et PWA** du README (certificat de l'au
 ## 5. Décision
 
 Valider séparément les tests automatiques, la recette visuelle, la concurrence PostgreSQL, la restauration réelle, l'accès HTTPS et le PWA sur les appareils cibles. Aucun audit de sécurité complet ni test de charge réel ne peut être déduit du seul build ou de la suite SQLite.
+
+## 6. Extension P14 — Maintenance et achats
+
+- Exporter un catalogue de recette via Conditionnements et tarifs. Ajouter une ligne AJOUTER pour un produit existant, modifier un prix MODIFIER par ID et un prix BASE. Vérifier les lignes, valider, vérifier les détails et le journal ; réimporter le même fichier doit refuser toute création en double.
+- Tester les cellules vides, zéro et EFFACER, un code-barres déjà utilisé, un coefficient non entier pour PCS, un ID correspondant à un autre produit, un conditionnement archivé et un prix modifié par un autre acteur après l'aperçu. Un lot invalide ne doit appliquer aucune ligne. Vérifier avec un employé sans droit de voir ou modifier les prix d'achat.
+- Tester l'ajout groupé sur plusieurs pages, les 10 000 lignes Excel en base de test (test automatique `core.test_catalog_mass`) et l'export par tranches de 300 produits. Vérifier sur PC et mobile la largeur, les alertes, le défilement et les résultats paginés.
+- Créer un conditionnement pendant une commande, scanner deux fois son code-barres exact (deux cartons), vérifier les prix et l'absence de stock avant livraison. Réceptionner une partie seulement, puis valider. Vérifier la quantité en unité de base, le reliquat de commande, la dette et les règlements. Répéter avec une réception en attente et une quantité excessive ; aucun stock ni paiement supplémentaire ne doit être créé.
