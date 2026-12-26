@@ -1,0 +1,4 @@
+# Package scripts with the release instead of mounting a transient Git checkout.
+FROM postgres:17-alpine
+COPY backup.sh backup-health.sh test-backup-health.sh /ops/
+RUN chmod 0555 /ops/*.sh
