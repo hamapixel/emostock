@@ -157,6 +157,11 @@
   display: grid;
   gap: 14px
 }
+.bulk-add-line {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center
+}
 .bulk-row {
   border: 1px solid var(--border);
   border-radius: 12px;
