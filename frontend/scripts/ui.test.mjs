@@ -164,3 +164,26 @@ test('quick packaging creation respects price permissions and identifies the pro
  assert.doesNotMatch(html,/Prix d’achat|Prix de vente/);
  assert.match(renderToStaticMarkup(createElement(m.default,{...props,user:{is_owner:true,permissions:[]}})),/Prix d’achat/);
 }));
+
+test('bulk product entry places the full-width add action after all rows and before validation',async()=>bundledComponent('Catalog.tsx',async m=>{
+ const opts={categories:[{id:1,name:'Général',active:true}],units:[{id:1,code:'PCS',name:'Pièce',allows_decimal:false,active:true}]};
+ const rights={create:true,edit:true,archive:true,import:true,purchaseView:true,purchaseEdit:true,saleEdit:true};
+ const props={opts,rights,onBack:()=>{},onSaved:()=>{}};
+ for(const excel of [false,true]){
+  const html=renderToStaticMarkup(createElement(m.BulkEditor,{...props,excel}));
+  assert.equal((html.match(/Ajouter une ligne/g)||[]).length,1);
+  const add=html.indexOf('class="secondary bulk-add-line"');
+  assert.ok(add>0);
+  assert.ok(add<html.indexOf('Vérifier les lignes'));
+  assert.ok(add<html.indexOf('Valider le lot'));
+  assert.match(html,/class="secondary bulk-add-line" type="button"/);
+  if(excel)assert.ok(add>html.indexOf('Aucune ligne importée'));
+  else{
+   assert.equal((html.match(/class="bulk-row"/g)||[]).length,2);
+   assert.ok(add>html.lastIndexOf('class="bulk-row"'));
+   assert.ok(add>html.lastIndexOf('</article>'));
+  }
+ }
+ const css=await readFile(new URL('../src/styles/catalog.css',import.meta.url),'utf8');
+ assert.match(css,/\.bulk-add-line\s*\{[^}]*width:\s*100%[^}]*min-height:\s*44px/);
+}));
