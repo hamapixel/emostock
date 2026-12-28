@@ -26,7 +26,7 @@ def prepare_photo(upload):
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(upload) as im:
+            with Image.open(upload, formats=("JPEG","PNG","WEBP")) as im:
                 if im.format not in ("JPEG", "PNG", "WEBP") or im.width * im.height > MAX_PIXELS or getattr(im, "is_animated", False):
                     raise ValidationError("Photo JPEG, PNG ou WebP fixe, 24 mégapixels maximum.")
                 im.load()

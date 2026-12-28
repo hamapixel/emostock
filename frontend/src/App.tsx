@@ -62,7 +62,18 @@ export default function App(){
  const [theme,setTheme]=useState<Theme>(()=>{const t=localStorage.getItem('emostock-theme');return t==='light'||t==='dark'?t:'auto'}),[page,setPage]=useState<'dashboard'|'settings'|'employees'|'catalog'|'stock'|'stock-alerts'|'purchases'|'cash'|'cash-alerts'|'sales'|'pos'|'clients'|'debtors'|'quotes'|'new-quote'|'reports'|'profile'>('dashboard'),[mobile,setMobile]=useState(false),[collapsed,setCollapsed]=useState(false),[codes,setCodes]=useState<string[]>([]),[account,setAccount]=useState(false);
  const [profileTab,setProfileTab]=useState<ProfileTab>('identity'),[profileVersion,setProfileVersion]=useState(0);
  const contentRef=useRef<HTMLElement>(null);
- const [drafts]=useState(()=>new PosDraftSession<PosDraft>());
+ const [drafts]=useState(()=>new PosDraftSession<PosDraft>()),[sessionChanged,setSessionChanged]=useState(false);
+ useEffect(()=>{
+   function changed(){drafts.clear();setCodes([]);setSessionChanged(true)}
+   window.addEventListener('emostock-session-changed',changed);
+   return()=>window.removeEventListener('emostock-session-changed',changed)
+ },[drafts]);
+ useEffect(()=>{
+   if(!user||sessionChanged)return;
+   function visible(){if(document.visibilityState==='visible')void api('/health/').catch(()=>{})}
+   document.addEventListener('visibilitychange',visible);
+   return()=>document.removeEventListener('visibilitychange',visible)
+ },[user?.username,sessionChanged]);
  useEffect(()=>{const protect=(e:BeforeUnloadEvent)=>{if(drafts.hasWork){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',protect);return()=>window.removeEventListener('beforeunload',protect)},[drafts]);
  const [logoutBusy,setLogoutBusy]=useState(false),[target,setTarget]=useState<Target|undefined>();
  async function load(){setLoading(true);setError('');try{const r=await api<Bootstrap>('/bootstrap/');setBrand(r.branding);setUser(r.user);setChallenge(r.challenge||null)}catch(e){setError((e as Error).message)}finally{setLoading(false)}}
@@ -77,6 +88,7 @@ export default function App(){
  function openTarget(t:Target){void drafts.leave(()=>applyNavigation(t.kind==='cash'?'cash':t.kind==='quote'?'quotes':'sales',t))}
  async function signOut(){if(logoutBusy)return;try{await drafts.end(async()=>{const dark=document.documentElement.dataset.theme==='dark';const r=await Swal.fire({title:'Se déconnecter ?',text:'Les brouillons non validés seront effacés en quittant votre session.',icon:'warning',showCancelButton:true,confirmButtonText:'Se déconnecter',cancelButtonText:'Rester connecté',confirmButtonColor:'#0b6b54',background:dark?'#182822':'#fff',color:dark?'#edf5ef':'#172b27',focusCancel:true});return r.isConfirmed},async()=>{setLogoutBusy(true);setError('');await api('/auth/logout/',{});drafts.clear();setUser(null);setChallenge(null);setCodes([]);setAccount(false);setNotifications(false);await load()})}catch(e){setError((e as Error).message)}finally{setLogoutBusy(false)}}
  async function authenticated(u:User,c:string[]){drafts.clear();setUser(u);setChallenge(null);setCodes(c);setPage('dashboard');try{const r=await api<Bootstrap>('/bootstrap/');setBrand(r.branding)}catch(e){setError((e as Error).message)}}
+ if(sessionChanged)return <main className="loading"><ShieldCheck size={32}/><h2>Session terminée ou modifiée</h2><p>Rechargez l’application pour continuer. Les brouillons de cet onglet ont été effacés. Vérifiez l’historique si une opération n’a pas été confirmée.</p><button className="primary" onClick={()=>window.location.reload()}>Recharger</button></main>
  if(loading)return <main className="loading"><LoaderCircle size={28} className="spin"/><span>Chargement…</span></main>
  if(!user&&error)return <main className="loading"><CircleHelp size={32}/><p>{error}</p><button className="primary" onClick={load}>Réessayer</button></main>
  if(!user)return <Login brand={brand} challenge={challenge} setChallenge={setChallenge} onUser={authenticated} theme={theme} setTheme={setTheme}/>
