@@ -250,7 +250,7 @@ def processed_image(image, label, size, megapixels, thumbnail):
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(image) as im:
+            with Image.open(image, formats=("PNG","JPEG")) as im:
                 if im.format not in ("PNG","JPEG") or im.width*im.height>megapixels:
                     raise ValidationError(f"{label} : PNG/JPEG, {megapixels//1000000} mégapixels maximum.")
                 im.load()

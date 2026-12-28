@@ -264,3 +264,51 @@ test('POS really renders the restored cart, customer, prices, discount and payme
   assert.match(quote,/Nouvelle proforma/);assert.match(quote,/Devis distinct/);assert.doesNotMatch(quote,/Montant versé/);
  }finally{if(original)globalThis.matchMedia=original;else delete globalThis.matchMedia}
 }));
+
+test('API binds authenticated requests to their tab session and blocks an old tab after account change',async()=>component('api.ts',async m=>{
+ const original={fetch:globalThis.fetch,window:globalThis.window,document:globalThis.document};
+ const calls=[],events=[];
+ const responses=[
+  new Response(JSON.stringify({user:{username:'seller'}}),{headers:{'X-Emostock-Session':'seller-session'}}),
+  new Response(JSON.stringify({ok:true})),
+  new Response(JSON.stringify({ok:true}),{headers:{'X-Emostock-Session':'rotated-session'}}),
+  new Response(JSON.stringify({code:'session_changed',detail:'Session modifiée'}),{status:409}),
+ ];
+ globalThis.fetch=async(url,options)=>{calls.push({url,options});return responses.shift()};
+ globalThis.document={cookie:'csrftoken=test-csrf'};
+ globalThis.window={dispatchEvent:event=>events.push(event.type)};
+ try{
+  await m.api('/bootstrap/');
+  assert.equal(calls[0].options.headers['X-Emostock-Session'],undefined);
+  await m.api('/sales/documents/',{request_key:'draft-key'});
+  assert.equal(calls[1].options.headers['X-Emostock-Session'],'seller-session');
+  assert.equal(calls[1].options.headers['X-CSRFToken'],'test-csrf');
+  await m.api('/account/password/',{});
+  assert.equal(calls[2].options.headers['X-Emostock-Session'],'seller-session');
+  await assert.rejects(m.apiResponse('/reports/overview/'),/session a changé/i);
+  assert.equal(calls[3].options.headers['X-Emostock-Session'],'rotated-session');
+  assert.deepEqual(events,['emostock-session-changed']);
+  await assert.rejects(m.api('/sales/documents/',{}),/session a changé/i);
+  assert.equal(calls.length,4);
+ }finally{
+  globalThis.fetch=original.fetch;
+  if(original.window===undefined)delete globalThis.window;else globalThis.window=original.window;
+  if(original.document===undefined)delete globalThis.document;else globalThis.document=original.document;
+ }
+}));
+
+test('API releases the previous session on successful logout, then binds the next login independently',async()=>component('api.ts',async m=>{
+ const original={fetch:globalThis.fetch,document:globalThis.document};
+ const calls=[];
+ const reply=(value,session)=>new Response(JSON.stringify(value),{headers:session?{'X-Emostock-Session':session}:{}});
+ const responses=[reply({user:{}},'first'),reply({ok:true}),reply({user:{}},'second'),reply({ok:true})];
+ globalThis.fetch=async(url,options)=>{calls.push(options.headers);return responses.shift()};
+ globalThis.document={cookie:'csrftoken=abc'};
+ try{
+  await m.api('/bootstrap/');
+  await m.api('/auth/logout/',{});
+  await m.api('/auth/login/',{});
+  await m.api('/sales/options/');
+  assert.deepEqual(calls.map(h=>h['X-Emostock-Session']),[undefined,'first',undefined,'second']);
+ }finally{globalThis.fetch=original.fetch;if(original.document===undefined)delete globalThis.document;else globalThis.document=original.document}
+}));

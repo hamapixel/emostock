@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {ArrowLeft,Check,ChevronLeft,ChevronRight,Download,FileSpreadsheet,Layers,LoaderCircle,Search,Upload,AlertTriangle} from 'lucide-react';
 import Swal from 'sweetalert2';
-import {api,type User} from '../api';
+import {api,apiResponse,type User} from '../api';
 import '../styles/catalog-maintenance.css';
 
 type Product={id:number;reference:string;name:string;unit:string;packaging_count:number};
@@ -49,7 +49,7 @@ export default function CatalogMaintenance({user,categories,onBack,onSaved}:{use
  async function download(template=false){
   setBusy(true);setError('');
   try{
-   const response=await fetch('/api/catalog/maintenance/export/?'+new URLSearchParams({q:search,category,page:exportPage,template:template?'1':'0'}),{credentials:'same-origin',cache:'no-store'});
+   const response=await apiResponse('/catalog/maintenance/export/?'+new URLSearchParams({q:search,category,page:exportPage,template:template?'1':'0'}));
    if(!response.ok){const e=await response.json();throw Error(e.detail||'Export impossible.')}
    const url=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=url;a.download=template?'emostock_modele_maintenance.xlsx':'emostock_maintenance_catalogue.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }catch(e){setError((e as Error).message)}finally{setBusy(false)}
