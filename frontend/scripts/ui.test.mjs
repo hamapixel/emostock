@@ -70,6 +70,23 @@ test('login has a compact short-viewport layout without locking page height',asy
  assert.doesNotMatch(css,/(?:^|[;{])\s*height\s*:\s*100dvh/);
  assert.match(css,/max-height:\s*520px[\s\S]*?justify-content:\s*flex-start/);
 });
+test('login autofill matches the field surface and text in both themes without disabling credential managers',async()=>{
+ const css=await readFile(new URL('../src/styles/login.css',import.meta.url),'utf8');
+ assert.match(css,/\.login-screen\s*\{[^}]*--login-field-surface:\s*var\(--bg\)/);
+ assert.match(css,/\.login-form \.input-wrap\s*\{[^}]*background:\s*var\(--login-field-surface\)/);
+ assert.match(css,/\.login-form \.input-wrap:focus-within\s*\{[^}]*--login-field-surface:\s*var\(--panel\)[^}]*border-color:\s*var\(--accent\)/);
+ const autofill=css.match(/\.login-form \.input-wrap input:is\(:autofill,\s*:-webkit-autofill\)\s*\{([^}]*)\}/)?.[1];
+ assert.ok(autofill);
+ assert.match(autofill,/-webkit-box-shadow:\s*0 0 0 1000px var\(--login-field-surface\) inset/);
+ assert.match(autofill,/(?:^|\n)\s*box-shadow:\s*0 0 0 1000px var\(--login-field-surface\) inset/);
+ assert.match(autofill,/-webkit-text-fill-color:\s*var\(--text\)/);
+ assert.match(autofill,/caret-color:\s*var\(--text\)/);
+ const app=await readFile(new URL('../src/App.tsx',import.meta.url),'utf8');
+ assert.match(app,/autoComplete="username"/);
+ assert.match(app,/autoComplete="current-password"/);
+ assert.match(app,/autoComplete="new-password"/);
+ assert.match(app,/autoComplete="one-time-code"/);
+});
 test('login photo is optional and decorative',async()=>component('components/LoginBackground.tsx',async m=>{
  assert.equal(renderToStaticMarkup(createElement(m.default,{url:null})),'');
  const html=renderToStaticMarkup(createElement(m.default,{url:'/api/login-background/?v=example'}));
