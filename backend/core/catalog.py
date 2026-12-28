@@ -7,7 +7,8 @@ from xml.etree.ElementTree import ParseError
 from defusedxml.common import DefusedXmlException
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Q, Prefetch
+from django.db.models import Q, Prefetch, Min
+from django.db.models.functions import Lower
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from openpyxl import Workbook, load_workbook
@@ -222,6 +223,29 @@ def validation_error(exc):
 def options(request):
     if not can_read(request):return forbidden()
     return JsonResponse({"categories":[category_data(x) for x in Category.objects.all()],"units":[unit_data(x) for x in Unit.objects.all()]})
+
+@require_GET
+def packaging_labels(request):
+    """Suggest only matching, active customer catalog labels; no fixed choices."""
+    if not can_read(request):return forbidden()
+    q=request.GET.get("q","").strip()
+    if not q or len(q)>60:return JsonResponse({"items":[]})
+    units=Unit.objects.filter(active=True)
+    # Unit names and codes are independent candidates; a long unit name cannot
+    # be selected as a packaging label (the latter is limited to 60 characters).
+    unit_names=units.filter(name__icontains=q).order_by("name").values_list("name",flat=True)[:20]
+    unit_codes=units.filter(code__icontains=q).order_by("code").values_list("code",flat=True)[:20]
+    packs=(Packaging.objects.filter(active=True,product__active=True,name__icontains=q)
+           .annotate(normalized=Lower("name")).values("normalized")
+           .annotate(label=Min("name")).order_by("normalized").values_list("label",flat=True)[:20])
+    candidates={}
+    for label in [*unit_names,*unit_codes,*packs]:
+        label=label.strip()
+        key=label.casefold()
+        if 0<len(label)<=60 and q.casefold() in key:
+            candidates.setdefault(key,label)
+    ordered=sorted(candidates,key=lambda key:(not key.startswith(q.casefold()),len(key),key))
+    return JsonResponse({"items":[candidates[key] for key in ordered[:5]]})
 
 @require_http_methods(["GET","POST"])
 def categories(request):
