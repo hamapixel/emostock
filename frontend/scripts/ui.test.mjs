@@ -187,3 +187,80 @@ test('bulk product entry places the full-width add action after all rows and bef
  const css=await readFile(new URL('../src/styles/catalog.css',import.meta.url),'utf8');
  assert.match(css,/\.bulk-add-line\s*\{[^}]*width:\s*100%[^}]*min-height:\s*44px/);
 }));
+
+const draftFixture={warehouse:'1',customer:{id:7,name:'Aly',active:true,reference:'CLI-7',phone:'',address:''},cart:[{key:'line-1',product:{id:10,name:'Ampoule',reference:'AMP',category:'Éclairage',unit:'PCS',price:'600',barcode:'',stock:'100',packagings:[{id:3,name:'Carton',factor:'10',price:'5000',barcode:''}]},pack:'3',quantity:'2',price:'4800'}],mode:'custom',method:'mobile',custom:'2000',discount:'100',note:'Livraison demain',tender:'',requestKey:'same-request-id'};
+const activeDraft=(key,snapshot,choice,flags={})=>({key,dirty:()=>flags.dirty??true,busy:()=>flags.busy??false,snapshot:()=>snapshot,choose:typeof choice==='function'?choice:async()=>choice,leaving:()=>{}});
+
+test('keeping a sale restores the complete form and idempotency key after navigation, independently of proforma',async()=>component('posDrafts.ts',async m=>{
+ const session=new m.PosDraftSession();
+ const unmount=session.register(activeDraft('sale',draftFixture,'keep'));
+ assert.equal(await session.leave(()=>{}),true);
+ unmount();
+ assert.deepEqual(session.read('sale'),draftFixture);
+ assert.equal(session.has('quote:new'),false);
+ const quote={...draftFixture,note:'Devis uniquement',requestKey:'quote-id'};
+ const unmountQuote=session.register(activeDraft('quote:new',quote,'keep'));
+ await session.leave(()=>{});unmountQuote();
+ assert.deepEqual(session.read('sale'),draftFixture);
+ assert.deepEqual(session.read('quote:new'),quote);
+ assert.equal(session.has('quote:42'),false);
+}));
+
+test('discard erases only that draft; staying cancels navigation and clean screens never prompt',async()=>component('posDrafts.ts',async m=>{
+ const session=new m.PosDraftSession();let navigations=0,prompts=0;
+ const navigate=()=>navigations++;
+ for(const key of ['sale','quote:new']){const off=session.register(activeDraft(key,draftFixture,'keep'));await session.leave(navigate);off()}
+ let off=session.register(activeDraft('sale',draftFixture,'stay'));assert.equal(await session.leave(navigate),false);off();
+ assert.equal(navigations,2);assert.equal(session.has('sale'),true);
+ off=session.register(activeDraft('sale',draftFixture,'discard'));assert.equal(await session.leave(navigate),true);off();
+ assert.equal(session.has('sale'),false);assert.equal(session.has('quote:new'),true);
+ off=session.register(activeDraft('sale',draftFixture,async()=>{prompts++;return 'stay'},{dirty:false}));
+ assert.equal(await session.leave(navigate),true);assert.equal(prompts,0);off();
+}));
+
+test('busy validation and concurrent navigation cannot lose or duplicate a draft',async()=>component('posDrafts.ts',async m=>{
+ const session=new m.PosDraftSession();let count=0;
+ let off=session.register(activeDraft('sale',draftFixture,'keep',{busy:true}));
+ assert.equal(await session.leave(()=>count++),false);off();
+ let resolve;
+ off=session.register(activeDraft('sale',draftFixture,()=>new Promise(r=>{resolve=r})));
+ const pending=session.leave(()=>count++);
+ assert.equal(await session.leave(()=>count++),false);
+ resolve('keep');assert.equal(await pending,true);off();
+ assert.equal(count,1);assert.equal(session.has('sale'),true);
+ // The POS removes the draft only after the backend confirms a successful write.
+ session.remove('sale');assert.equal(session.hasWork,false);
+}));
+
+test('logout alerts about retained drafts, clears them on success and leaves them intact on cancel or failure',async()=>component('posDrafts.ts',async m=>{
+ const session=new m.PosDraftSession();const off=session.register(activeDraft('sale',draftFixture,'keep'));await session.leave(()=>{});off();
+ let signedOut=0;
+ assert.equal(await session.end(async()=>false,async()=>{signedOut++}),false);assert.equal(session.hasWork,true);
+ await assert.rejects(session.end(async()=>true,async()=>{throw Error('network')}));assert.equal(session.hasWork,true);
+ assert.equal(await session.end(async()=>true,async()=>{signedOut++}),true);
+ assert.equal(signedOut,1);assert.equal(session.hasWork,false);assert.equal(new m.PosDraftSession().has('sale'),false);
+}));
+
+test('resumed stock refresh preserves manual prices and quantities, identifies missing products and packaging',async()=>component('posDrafts.ts',m=>{
+ const [line]=draftFixture.cart;
+ const [updated]=m.refreshDraftLines([line],[{...line.product,stock:'12',price:'900',packagings:[]}]);
+ assert.equal(updated.quantity,'2');assert.equal(updated.price,'4800');assert.equal(updated.pack,'3');
+ assert.equal(updated.product.stock,'12');assert.equal(updated.product.packagings[0].archived,true);
+ assert.equal(m.refreshDraftLines([line],[])[0].product.active,false);
+}));
+
+test('POS really renders the restored cart, customer, prices, discount and payment fields, or a clean empty form after discard',async()=>bundledComponent('Sales.tsx',m=>{
+ const original=globalThis.matchMedia;
+ globalThis.matchMedia=()=>({matches:false});
+ try{
+  const options={warehouses:[{id:1,name:'Dépôt principal'}],categories:[],units:[],today:'2026-12-28',methods:{cash:'Espèces',mobile:'Mobile Money'},sellers:[],cash:{id:1,reference:'CAI-1',overdue:false}};
+  const props={options,user:{name:'Vendeur',is_owner:true,permissions:[]},onCash:()=>{},onExit:()=>{},refresh:()=>{},themeControl:null};
+  const sale=renderToStaticMarkup(createElement(m.POS,{...props,drafts:{read:key=>key==='sale'?draftFixture:undefined}}));
+  assert.match(sale,/Aly/);assert.match(sale,/Ampoule/);assert.match(sale,/Carton/);assert.match(sale,/value="4800"/);assert.match(sale,/value="2"/);assert.match(sale,/value="100"/);assert.match(sale,/value="2000"/);assert.match(sale,/value="mobile" selected/);assert.match(sale,/Livraison demain/);
+  assert.match(sale,/Vérification des produits du brouillon/);assert.match(sale,/class="primary pos-validate" disabled/);
+  const empty=renderToStaticMarkup(createElement(m.POS,{...props,drafts:{read:()=>undefined}}));
+  assert.match(empty,/Panier vide/);assert.doesNotMatch(empty,/Livraison demain|Ampoule/);
+  const quote=renderToStaticMarkup(createElement(m.POS,{...props,onQuoted:()=>{},drafts:{read:key=>key==='quote:new'?{...draftFixture,note:'Devis distinct'}:undefined}}));
+  assert.match(quote,/Nouvelle proforma/);assert.match(quote,/Devis distinct/);assert.doesNotMatch(quote,/Montant versé/);
+ }finally{if(original)globalThis.matchMedia=original;else delete globalThis.matchMedia}
+}));

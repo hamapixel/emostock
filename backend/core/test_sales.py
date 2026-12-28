@@ -89,6 +89,22 @@ class SaleTests(TestCase):
             s=self.sell(self.payload(str(n)));l=s["lines"][0]
             self.assertEqual((l["invoice_unit"],l["invoice_quantity"],l["invoice_unit_price"]),(u,q,price))
             self.assertEqual(Decimal(l["line_total"]),Decimal(q)*Decimal(price))
+    def test_draft_product_ids_refresh_current_stock_and_exclude_archived(self):
+        other=Product.objects.create(name="Autre",reference="AUTRE",unit=self.p.unit,category=self.p.category,sale_price=10)
+        url=f"/api/sales/products/?warehouse={self.w.pk}&ids={self.p.pk}"
+        response=self.client.get(url)
+        self.assertEqual(response.status_code,200)
+        self.assertEqual([row["id"] for row in response.json()["items"]],[self.p.pk])
+        self.assertEqual(response.json()["items"][0]["stock"],"1000")
+        self.b.quantity=12
+        self.b.save(update_fields=["quantity"])
+        self.assertEqual(self.client.get(url).json()["items"][0]["stock"],"12")
+        other.active=False
+        other.save(update_fields=["active"])
+        self.assertEqual([row["id"] for row in self.client.get(url+f",{other.pk}").json()["items"]],[self.p.pk])
+        for bad in ("", "abc", "0", ",".join(["1"]*101)):
+            self.assertEqual(self.client.get(f"/api/sales/products/?warehouse={self.w.pk}&ids={bad}").status_code,400)
+
     def test_pack_price_and_stock_aggregate(self):
         self.open()
         lines=[{"product_id":self.p.pk,"packaging_id":self.carton.pk,"quantity":"1","unit_price":"55000"},{"product_id":self.p.pk,"packaging_id":self.pq.pk,"quantity":"2","unit_price":"7200"}]
