@@ -353,13 +353,14 @@ test('avatar actions permit upload and replacement or removal with explicit mobi
 }));
 
 
-test('packaging selector offers known types, custom names and disables used choices',async()=>bundledComponent('components/PackagingNameSelect.tsx',m=>{
- const html=renderToStaticMarkup(createElement(m.default,{value:'',used:[' carton '],onChange:()=>{}}));
- for(const name of ['Carton','Paquet','RX','Barre','Sac','Caisse','Autre / personnalisé'])assert.ok(html.includes(name),name);
- assert.match(html,/<option value="Carton" disabled="">Carton<\/option>/);
- const custom=renderToStaticMarkup(createElement(m.default,{value:'Paquet de 24',onChange:()=>{}}));
- assert.match(custom,/aria-label="Libellé personnalisé"/);
- assert.match(custom,/value="Paquet de 24"/);
+test('packaging input accepts customer labels with short reusable suggestions',async()=>bundledComponent('components/PackagingNameSelect.tsx',m=>{
+ const html=renderToStaticMarkup(createElement(m.default,{value:'Paquet de 24',used:[' carton '],onChange:()=>{}}));
+ assert.match(html,/aria-label="Libellé du conditionnement"/);
+ assert.match(html,/value="Paquet de 24"/);
+ assert.match(html,/<datalist id=/);
+ assert.doesNotMatch(html,/<select|<option/);
+ assert.deepEqual(m.packagingSuggestions(['Carton','Paquet de 24','Paquet de 12','Sac'],[' paquet de 12 '],'paquet'),['Paquet de 24']);
+ assert.equal(m.packagingSuggestions(Array.from({length:10},(_,i)=>'Lot '+i),[],'').length,6);
 }));
 test('quick product creation offers optional packagings and preserves price permissions',async()=>bundledComponent('Sales.tsx',m=>{
  const options={categories:[{id:1,name:'Général'}],units:[{id:1,code:'PCS',name:'Pièce'}]};

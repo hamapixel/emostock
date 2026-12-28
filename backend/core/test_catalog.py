@@ -33,6 +33,28 @@ class CatalogTests(TestCase):
         EmployeeProfile.objects.create(user=u,role="warehouse",permissions=rights)
         c=Client(enforce_csrf_checks=True);c.force_login(u);c.get("/api/bootstrap/")
         return c
+    def test_packaging_name_suggestions_custom_short_and_private(self):
+        p=self.create()
+        product=Product.objects.get(pk=p["id"])
+        second=Product.objects.create(name="Second produit",reference="SECOND",category=self.cat,unit=self.unit)
+        Packaging.objects.create(product=second,name="carton",factor=12)
+        Packaging.objects.create(product=second,name="Ma caisse",factor=5)
+        Packaging.objects.create(product=second,name="Archivé",factor=7,active=False)
+        inactive=Product.objects.create(name="Inactif",reference="INACTIVE",category=self.cat,unit=self.unit,active=False)
+        Packaging.objects.create(product=inactive,name="Invisible",factor=3)
+        for i in range(8):
+            Packaging.objects.create(product=product,name=f"Lot {i}",factor=i+1)
+        url="/api/catalog/packaging-names/"
+        r=self.client.get(url)
+        self.assertEqual(r.status_code,200)
+        self.assertEqual(len(r.json()["items"]),6)
+        self.assertEqual(r.json()["items"][0].lower(),"carton")
+        self.assertEqual(self.client.get(url,{"q":"carton"}).json()["items"],[r.json()["items"][0]])
+        self.assertEqual(self.client.get(url,{"q":"ma caisse"}).json()["items"],["Ma caisse"])
+        for q in ("Archivé","Invisible","inexistant"):
+            self.assertEqual(self.client.get(url,{"q":q}).json()["items"],[])
+        self.assertEqual(self.employee([]).get(url).status_code,403)
+
     def test_seed_units_create_search_details(self):
         self.assertEqual(set(Unit.objects.values_list("code",flat=True)),{"PCS","KG","M","L","G","M²"})
         self.assertFalse(self.unit.allows_decimal)

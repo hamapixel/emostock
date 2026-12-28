@@ -1,20 +1,31 @@
-import {useState} from 'react';
+import {useEffect,useId,useState} from 'react';
+import {api} from '../api';
 import '../styles/catalog.css';
 
-export const PACKAGING_NAMES=['Carton','Paquet','RX','Barre','Sac','Caisse','Rouleau','Boîte','Botte','Bidon','Balle','Lot','Fardeau','Palette','Bouteille','Flacon','Sachet','Douzaine','Pack'] as const;
-const OTHER='__other__';
 export const packNameKey=(s:string)=>s.trim().toLocaleLowerCase('fr');
-export default function PackagingNameSelect({value,onChange,disabled=false,required=true,used=[]}:{value:string;onChange:(name:string)=>void;disabled?:boolean;required?:boolean;used?:string[]}){
- const [custom,setCustom]=useState(false);
- const standard=PACKAGING_NAMES.find(n=>packNameKey(n)===packNameKey(value));
- const isCustom=custom||!!value&&!standard;
+export function packagingSuggestions(names:string[],used:string[],value:string){
  const unavailable=new Set(used.map(packNameKey));
+ const query=packNameKey(value);
+ return names.filter(n=>!unavailable.has(packNameKey(n))&&packNameKey(n).includes(query)).slice(0,6);
+}
+export default function PackagingNameSelect({value,onChange,disabled=false,required=true,used=[]}:{value:string;onChange:(name:string)=>void;disabled?:boolean;required?:boolean;used?:string[]}){
+ const id=useId();
+ const [focused,setFocused]=useState(false);
+ const [results,setResults]=useState<{query:string;items:string[]}>({query:'',items:[]});
+ const query=value.trim();
+ useEffect(()=>{
+  if(!focused||disabled)return;
+  let current=true;
+  const timer=setTimeout(()=>{
+   api<{items:string[]}>('/catalog/packaging-names/?q='+encodeURIComponent(query)).then(r=>{
+    if(current)setResults({query,items:r.items});
+   }).catch(()=>{if(current)setResults({query,items:[]})});
+  },150);
+  return()=>{current=false;clearTimeout(timer)};
+ },[focused,disabled,query]);
+ const suggestions=results.query===query?packagingSuggestions(results.items,used,value):[];
  return <div className="pack-name-choice">
-  <select className="filter-select" aria-label="Type de conditionnement" value={isCustom?OTHER:standard||''} disabled={disabled} required={required} onChange={e=>{const other=e.target.value===OTHER;setCustom(other);onChange(other?'':e.target.value)}}>
-   <option value="">Choisir un type</option>
-   {PACKAGING_NAMES.map(n=><option key={n} value={n} disabled={unavailable.has(packNameKey(n))&&packNameKey(value)!==packNameKey(n)}>{n}</option>)}
-   <option value={OTHER}>Autre / personnalisé</option>
-  </select>
-  {isCustom&&<input className="filter-select" aria-label="Libellé personnalisé" required={required} maxLength={60} disabled={disabled} value={value} onChange={e=>onChange(e.target.value)} placeholder="Ex. Paquet de 24"/>}
+  <input className="filter-select" aria-label="Libellé du conditionnement" list={id} maxLength={60} autoComplete="off" required={required} disabled={disabled} value={value} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} onChange={e=>onChange(e.target.value)} placeholder="Ex. Carton ou votre libellé"/>
+  <datalist id={id}>{suggestions.map(n=><option key={packNameKey(n)} value={n}/>)}</datalist>
  </div>
 }

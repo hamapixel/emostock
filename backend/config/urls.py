@@ -80,6 +80,7 @@ urlpatterns = [
     path("api/backups/<str:filename>/download/", backups.download),
     path("api/logo/", views.logo),
     path("api/catalog/options/", catalog.options),
+    path("api/catalog/packaging-names/", catalog.packaging_names),
     path("api/catalog/categories/", catalog.categories),
     path("api/catalog/categories/<int:pk>/", catalog.category_update),
     path("api/catalog/units/", catalog.units),

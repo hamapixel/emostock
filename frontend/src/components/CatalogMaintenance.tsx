@@ -17,7 +17,7 @@ const can=(u:User,p:string)=>u.is_owner||u.permissions.includes(p);
 
 export default function CatalogMaintenance({user,categories,onBack,onSaved}:{user:User;categories:Category[];onBack:()=>void;onSaved:(s:string)=>void}){
  const [mode,setMode]=useState<'group'|'excel'>('group'),[q,setQ]=useState(''),[search,setSearch]=useState(''),[category,setCategory]=useState(''),[page,setPage]=useState(1),[items,setItems]=useState<Listing|null>(null),[loading,setLoading]=useState(false);
- const [selected,setSelected]=useState<Record<number,Product>>({}),[name,setName]=useState('Carton'),[factor,setFactor]=useState(''),[cost,setCost]=useState(''),[sale,setSale]=useState(''),[file,setFile]=useState<File|null>(null),[exportPage,setExportPage]=useState('0');
+ const [selected,setSelected]=useState<Record<number,Product>>({}),[name,setName]=useState(''),[factor,setFactor]=useState(''),[cost,setCost]=useState(''),[sale,setSale]=useState(''),[file,setFile]=useState<File|null>(null),[exportPage,setExportPage]=useState('0');
  const [skipExisting,setSkipExisting]=useState(true);
  const [preview,setPreview]=useState<Preview|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[previewPage,setPreviewPage]=useState(1),[onlyErrors,setOnlyErrors]=useState(false);
  const selectedList=Object.values(selected),canPurchase=can(user,'prices.purchase.view')&&can(user,'prices.purchase.edit'),canSale=can(user,'prices.sale.edit'),canExcel=can(user,'products.import');

@@ -7,7 +7,8 @@ from xml.etree.ElementTree import ParseError
 from defusedxml.common import DefusedXmlException
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Q, Prefetch
+from django.db.models import Q, Prefetch, Count, Min
+from django.db.models.functions import Lower
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from openpyxl import Workbook, load_workbook
@@ -222,6 +223,17 @@ def validation_error(exc):
 def options(request):
     if not can_read(request):return forbidden()
     return JsonResponse({"categories":[category_data(x) for x in Category.objects.all()],"units":[unit_data(x) for x in Unit.objects.all()]})
+
+@require_GET
+def packaging_names(request):
+    """Short suggestions from the customer's active catalog, not fixed types."""
+    if not can_read(request):return forbidden()
+    q=request.GET.get("q","").strip()[:60]
+    names=(Packaging.objects.filter(active=True,product__active=True,name__icontains=q)
+           .annotate(normalized=Lower("name")).values("normalized")
+           .annotate(label=Min("name"),usage=Count("id"))
+           .order_by("-usage","normalized")[:6])
+    return JsonResponse({"items":[row["label"] for row in names]})
 
 @require_http_methods(["GET","POST"])
 def categories(request):

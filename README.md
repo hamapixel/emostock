@@ -199,6 +199,23 @@ Si l'adresse du PC change, actualiser `LAN_IP` et relancer la composition. Pour 
 
 HTTP sur le réseau local convient à une validation sur un réseau privé isolé ; les identifiants et les données ne sont pas chiffrés en transit. Pour l'utilisation commerciale depuis plusieurs appareils, configurer HTTPS avec un certificat de confiance. L'installation PWA et son service worker requièrent un contexte sécurisé (HTTPS ou localhost). En cas d'arrêt du serveur ou de perte du Wi-Fi, les écritures ne peuvent pas être enregistrées ; aucune synchronisation hors serveur n'est encore fournie. Ne pas rediriger le port 8085 depuis Internet.
 
+## Démarrage sécurisé sur le PC seul (Windows)
+
+Pour travailler uniquement sur le PC hébergeur, utilisez le mode local HTTPS, indépendant de l'adresse Wi-Fi. Depuis le dépôt avec Docker Desktop démarré et le fichier `.env` configuré :
+
+```powershell
+# Première installation / après mise à jour :
+.\ops\start-local.ps1 -Build
+# Si les images sont déjà construites et les conteneurs arrêtés :
+.\ops\start-local.ps1
+```
+
+Ouvrez **https://localhost:8443**. Après un démarrage réussi, les services utilisent `restart: unless-stopped` : si vous les laissez actifs, ils redémarrent avec le moteur Docker, sans reconstruire les images et sans détecter une adresse Wi-Fi. En cas d'arrêt manuel, relancez le script sans `-Build`. Docker Desktop doit être démarré ; son démarrage automatique avec Windows est un réglage distinct.
+
+Le mode local ne publie que le port HTTPS sur 127.0.0.1. Aucun Internet n'est nécessaire après installation (images disponibles), mais le serveur Docker doit fonctionner. Il réutilise les données, sauvegardes et l'autorité de certification du mode LAN, y compris le volume `lan_tls_data`. Pour un premier certificat, suivre les instructions de confiance ci-dessous en remplaçant `compose.lan-secure.yaml` par `compose.local-secure.yaml`. Ne pas ignorer les alertes de certificat.
+
+Pour accéder depuis un téléphone ou un autre ordinateur, basculer avec `.\ops\start-lan.ps1`. Pour revenir au PC seul, relancer `.\ops\start-local.ps1`. Les deux modes utilisent le même projet Compose et la même base ; ne pas les démarrer comme deux projets distincts. Ils ne modifient ni le déploiement Coolify ni les volumes.
+
 ## Réseau local sécurisé et PWA (Windows / Android / iOS)
 
 Le mode HTTP précédent reste limité à la recette sur un réseau privé de confiance. Pour une installation réelle, utiliser la composition de production avec le proxy TLS local. Cette option nécessite Docker Compose 2.24+ et conserve les volumes existants. Depuis le dépôt, sous PowerShell Windows (Docker Desktop démarré et `.env` configuré) :
