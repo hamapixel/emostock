@@ -317,3 +317,32 @@
 .pack-price-warning svg {flex:none}
 
 :root[data-theme=dark] .pack-price-warning {color:#f5c777}
+
+
+/* Packaging choices and historical versions: same compact layout on mobile and desktop. */
+.pack-name-choice {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.pack-name-choice .filter-select {
+  width: 100%;
+  min-width: 0;
+}
+.pack-row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.pack-row-head > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pack-row-head .employee-badge {
+  margin-left: 6px;
+}
+@media(max-width: 600px) {
+  .pack-row-head {flex-wrap: wrap}
+  .pack-row-actions > .secondary {max-width: 100%}
+}

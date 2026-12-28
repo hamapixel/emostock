@@ -105,6 +105,26 @@ class QuoteTests(TestCase):
         self.open()
         s=self.convert(q,lines=[{"product_id":self.p.pk,"quantity":"1","unit_price":"1"}],discount="99999")["sale"]
         self.assertEqual(s["total"],"100000");self.assertEqual(s["lines"][0]["base_quantity"],"200");self.assertEqual(self.stock(),800)
+    def test_catalog_replacement_keeps_old_quote_and_rejects_obsolete_new_line(self):
+        old_line={"product_id":self.p.pk,"packaging_id":self.pack.pk,"quantity":"2","unit_price":"50000"}
+        q=self.quote(self.payload(lines=[old_line]))
+        endpoint=f"/api/catalog/products/{self.p.pk}/"
+        form=self.client.get(endpoint).json()["product"]
+        form["expected_updated_at"]=form["updated_at"]
+        form["packagings"][0].update(factor="120",sale_price="60000",replace_definition=True)
+        r=self.post(endpoint,form);self.assertEqual(r.status_code,200,r.content)
+        new=next(p for p in r.json()["product"]["packagings"] if p["active"])
+        self.assertNotEqual(new["id"],self.pack.pk)
+        self.assertEqual(self.stock(),1000)
+        self.quote(self.payload(lines=[old_line]),400)
+        q2=self.quote(self.payload(lines=[{**old_line,"packaging_id":new["id"],"unit_price":"60000"}]))
+        self.assertEqual(q2["lines"][0]["base_quantity"],"240")
+        self.open()
+        s=self.convert(q)["sale"]
+        self.assertEqual(s["total"],"100000")
+        self.assertEqual(s["lines"][0]["base_quantity"],"200")
+        self.assertEqual(self.stock(),800)
+
     def test_search_seller_and_quote_stats_distinct(self):
         q=self.quote(self.payload(lines=[{"product_id":self.p.pk,"quantity":"1","unit_price":"600"},{"product_id":self.p.pk,"quantity":"2","unit_price":"600"}]))
         result=self.client.get("/api/quotes/?q=Ampoule&status=open").json()

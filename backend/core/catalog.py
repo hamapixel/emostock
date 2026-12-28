@@ -148,27 +148,30 @@ def validate_product(data,request,existing=None):
         if not isinstance(item,dict):fail(f"Conditionnement {i} invalide.")
         pname=str_field(item,"name",60)
         key=pname.casefold()
-        if key in names:fail(f"Conditionnement en double : {pname}.")
-        names.add(key)
         pid=item.get("id")
         if pid is not None and (type(pid) is not int or pid not in existing_packs or pid in seen_ids):
             fail("Conditionnement inconnu ou répété.")
         old=existing_packs.get(pid)
         if pid:seen_ids.add(pid)
-        # Archived conditionings remain addressable; never silently duplicate a historical identity.
-        if any(x.name.casefold()==key and x.pk!=pid for x in existing_packs.values()):fail(f"Conditionnement déjà présent ou archivé : {pname}.")
+        active=item.get("active",True)
+        if type(active) is not bool:fail("Statut de conditionnement invalide.")
+        if active:
+            if key in names:fail(f"Conditionnement actif en double : {pname}. Modifiez le conditionnement existant ou choisissez un autre libellé.")
+            names.add(key)
         factor=amount(item.get("factor"),f"Coefficient {pname}",required=True,quantity=True,integer=not unit.allows_decimal,positive=True)
-        if old and (factor!=old.factor or pname!=old.name):fail("Libellé et coefficient d’un conditionnement existant protégés ; archivez-le et créez un nouveau libellé.")
+        replace=item.get("replace_definition",False)
+        if type(replace) is not bool or (replace and not old):fail("Modification de conditionnement invalide.")
+        changed=bool(old and (factor!=old.factor or pname!=old.name))
+        if changed and (not replace or not active):
+            fail("Pour changer le libellé ou le coefficient, utilisez Modifier le conditionnement. L’ancienne version sera archivée.")
         ppurchase=price_field(item,"purchase_price",f"prix d’achat ({pname})",request,"prices.purchase.edit",old.purchase_price if old else None)
         psale=price_field(item,"sale_price",f"prix de vente ({pname})",request,"prices.sale.edit",old.sale_price if old else None)
         pcode=barcode_value(item.get("barcode",""))
         if pcode and pcode in codes:fail(f"Code-barres répété : {pcode}.")
         if pcode:codes.add(pcode)
         check_barcode(pcode,pack=old)
-        active=item.get("active",True)
-        if type(active) is not bool:fail("Statut de conditionnement invalide.")
-        validated.append({"old":old,"name":pname,"factor":factor,"purchase_price":ppurchase,"sale_price":psale,"barcode":pcode,"active":active})
-    if len(existing_packs)+sum(v["old"] is None for v in validated)>30:fail("30 conditionnements maximum, archives incluses.")
+        validated.append({"old":old,"replace_definition":changed,"name":pname,"factor":factor,"purchase_price":ppurchase,"sale_price":psale,"barcode":pcode,"active":active})
+    if len(existing_packs)+sum(v["old"] is None or v["replace_definition"] for v in validated)>30:fail("30 conditionnements maximum, archives incluses.")
     return {"name":name,"reference":reference,"category":category,"unit":unit,"description":description,
             "low_stock_threshold":threshold,"purchase_price":purchase,"sale_price":sale,"barcode":code,"packagings":validated}
 
@@ -187,10 +190,19 @@ def save_product(values,existing=None):
     for key,value in values.items():setattr(p,key,value)
     p.save()
     set_barcode(p,code,"product")
+    # Archive old definitions before activating their replacements. Old IDs and
+    # quantities stay intact for historical proformas, and stale carts are rejected.
+    if existing:
+        keep_active=[item["old"].pk for item in packs if item["old"] and item["active"] and not item["replace_definition"]]
+        Packaging.objects.filter(product=p).exclude(pk__in=keep_active).update(active=False)
     keep=[]
     for item in packs:
         item=item.copy();old=item.pop("old");code=item.pop("barcode")
-        pack=old or Packaging(product=p)
+        replace=item.pop("replace_definition")
+        if replace and code and code==barcode_of(old):
+            # Transfer only the explicitly retained scan code to the new version.
+            set_barcode(old,"","packaging")
+        pack=Packaging(product=p) if replace or old is None else old
         for key,value in item.items():setattr(pack,key,value)
         pack.save();keep.append(pack.pk)
         set_barcode(pack,code,"packaging")
@@ -312,8 +324,12 @@ def product_detail(request,pk):
             data=body(request)
             if data.get("expected_updated_at") and data["expected_updated_at"]!=p.updated_at.isoformat():
                 return error("Le produit a été modifié depuis son ouverture. Rouvrez sa fiche avant d’enregistrer.",409)
-            p=save_product(validate_product(data,request,p),p)
-            log(request,"product.updated",{"id":p.pk,"reference":p.reference})
+            values=validate_product(data,request,p)
+            replacements=[{"old_id":v["old"].pk,"old_name":v["old"].name,"old_factor":decimal_text(v["old"].factor),"name":v["name"],"factor":decimal_text(v["factor"])} for v in values["packagings"] if v["replace_definition"]]
+            if replacements and data.get("expected_updated_at")!=p.updated_at.isoformat():
+                return error("Actualisez la fiche produit avant de modifier un conditionnement.",409)
+            p=save_product(values,p)
+            log(request,"product.updated",{"id":p.pk,"reference":p.reference,"packaging_replacements":replacements})
         return JsonResponse({"product":product_data(refreshed(pk),request)})
     except ValidationError as e:return validation_error(e)
     except IntegrityError:return error("Référence, désignation, conditionnement ou code-barres en double.",409)

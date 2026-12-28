@@ -121,7 +121,7 @@ class Packaging(models.Model):
     class Meta:
         ordering = ["-factor","id"]
         constraints = [
-            models.UniqueConstraint(models.functions.Lower("name"), models.F("product"), name="catalog_packaging_name_ci"),
+            models.UniqueConstraint(models.functions.Lower("name"), models.F("product"), condition=models.Q(active=True), name="catalog_packaging_active_name_ci"),
             models.CheckConstraint(condition=models.Q(factor__gt=0),name="catalog_packaging_factor_positive"),
             models.CheckConstraint(condition=models.Q(purchase_price__gte=0)|models.Q(purchase_price__isnull=True),name="catalog_packaging_purchase_nonnegative"),
             models.CheckConstraint(condition=models.Q(sale_price__gte=0)|models.Q(sale_price__isnull=True),name="catalog_packaging_sale_nonnegative"),
