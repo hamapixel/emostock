@@ -353,16 +353,33 @@ test('avatar actions permit upload and replacement or removal with explicit mobi
 }));
 
 
-test('packaging name is a plain free-text input without lists or suggestions',async()=>bundledComponent('components/PackagingNameSelect.tsx',m=>{
+test('packaging name is an aligned free-text input without a dropdown until typing',async()=>bundledComponent('components/PackagingNameSelect.tsx',m=>{
  const props={value:'Fardeau spécial 24',onChange:()=>{}};
  const html=renderToStaticMarkup(createElement(m.default,props));
  assert.match(html,/<input type="text"/);
+ assert.match(html,/class="input-wrap pack-name-choice"/);
+ assert.match(html,/role="combobox"/);
+ assert.match(html,/aria-expanded="false"/);
+ assert.doesNotMatch(html,/role="listbox"/);
+ assert.match(html,/lucide-box/);
  assert.match(html,/aria-label="Libellé du conditionnement"/);
  assert.match(html,/value="Fardeau spécial 24"/);
  assert.match(html,/autoComplete="off"/i);
  assert.doesNotMatch(html,/<select|<option|<datalist|\slist=/);
  assert.match(html,/maxLength="60"/i);
  assert.match(renderToStaticMarkup(createElement(m.default,{...props,disabled:true})),/disabled=""/);
+}));
+test('packaging suggestions are short, typed, unique and never impose a label',async()=>bundledComponent('components/PackagingNameSelect.tsx',m=>{
+ const labels=['Fardeau','Fardeau de 24','fardeau DE 24','Sac','Fardeau de 50'];
+ assert.deepEqual(m.matchingLabels(labels,''),[]);
+ assert.deepEqual(m.matchingLabels(labels,'Fardeau'),['Fardeau de 24','Fardeau de 50']);
+ assert.deepEqual(m.matchingLabels(labels,'sac'),[]);
+ assert.deepEqual(m.matchingLabels(labels,'absent'),[]);
+ assert.equal(m.matchingLabels(Array.from({length:9},(_,i)=>'Lot '+i),'lot').length,5);
+ const html=renderToStaticMarkup(createElement(m.PackagingLabelSuggestions,{id:'suggestions',items:['Fardeau','Fardeau de 24'],active:1,onChoose:()=>{}}));
+ assert.match(html,/role="listbox"/);
+ assert.match(html,/id="suggestions-1" role="option" aria-selected="true"/);
+ assert.doesNotMatch(html,/<select|<datalist/);
 }));
 test('quick product creation offers optional packagings and preserves price permissions',async()=>bundledComponent('Sales.tsx',m=>{
  const options={categories:[{id:1,name:'Général'}],units:[{id:1,code:'PCS',name:'Pièce'}]};

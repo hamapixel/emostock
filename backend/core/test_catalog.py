@@ -42,6 +42,28 @@ class CatalogTests(TestCase):
         self.assertEqual(labels,{"Fardeau spécial 24","Emballage de la boutique"})
         self.assertEqual(set(Packaging.objects.filter(product_id=product["id"]).values_list("name",flat=True)),labels)
 
+    def test_typed_suggestions_include_new_active_units_and_packaging_labels(self):
+        url="/api/catalog/packaging-labels/"
+        self.assertEqual(self.client.get(url).json()["items"],[])
+        self.assertEqual(self.client.get(url,{"q":"Fardeau"}).json()["items"],[])
+        created=self.post("/api/catalog/units/",{"code":"FD","name":"Fardeau","allows_decimal":False})
+        self.assertEqual(created.status_code,201,created.content)
+        self.assertEqual(self.client.get(url,{"q":"far"}).json()["items"],["Fardeau"])
+        self.assertEqual(self.client.get(url,{"q":"FD"}).json()["items"],["FD"])
+        data=self.payload()
+        data["packagings"][0]["name"]="Fardeau de 24"
+        product=self.create(data)
+        self.assertEqual(self.client.get(url,{"q":"far"}).json()["items"],["Fardeau","Fardeau de 24"])
+        Unit.objects.filter(code="FD").update(active=False)
+        self.assertEqual(self.client.get(url,{"q":"far"}).json()["items"],["Fardeau de 24"])
+        Packaging.objects.filter(product_id=product["id"],name="Fardeau de 24").update(active=False)
+        self.assertEqual(self.client.get(url,{"q":"far"}).json()["items"],[])
+        for i in range(8):
+            Unit.objects.create(code=f"UNIT{i}",name=f"Unité test {i}")
+        self.assertEqual(len(self.client.get(url,{"q":"Unité test"}).json()["items"]),5)
+        self.assertEqual(self.client.get(url,{"q":"x"*61}).json()["items"],[])
+        self.assertEqual(self.employee([]).get(url,{"q":"unit"}).status_code,403)
+
     def test_seed_units_create_search_details(self):
         self.assertEqual(set(Unit.objects.values_list("code",flat=True)),{"PCS","KG","M","L","G","M²"})
         self.assertFalse(self.unit.allows_decimal)

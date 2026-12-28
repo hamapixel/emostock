@@ -319,15 +319,44 @@
 :root[data-theme=dark] .pack-price-warning {color:#f5c777}
 
 
-/* Packaging choices and historical versions: same compact layout on mobile and desktop. */
-.pack-name-choice {
-  display: grid;
-  gap: 6px;
+/* Packaging label uses the same input-wrap dimensions as the other product fields. */
+.pack-name-field, .pack-name-choice {
   min-width: 0;
 }
-.pack-name-choice .filter-select {
-  width: 100%;
+.pack-name-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
   min-width: 0;
+}
+.pack-name-suggestions [role="option"] {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 4px 7px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: .76rem;
+  font-weight: 500;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.pack-name-suggestions [role="option"]:is(:hover,[aria-selected="true"]) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.maintenance-fields:has(.pack-name-suggestions) {
+  align-items: start;
+}
+.maintenance-fields .pack-name-choice {
+  margin-top: 0;
+  min-height: 44px;
+  background: var(--panel);
+}
+.maintenance-fields .pack-name-choice input {
+  padding-top: 10px;
+  padding-bottom: 10px;
 }
 .pack-row-actions {
   display: flex;
