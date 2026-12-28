@@ -16,6 +16,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 from .models import Branding, OwnerSecurity, AuditEvent, EmployeeProfile
 from .appearance import background_url
+from .avatars import avatar_url
 from .permissions import user_permissions
 from .security import throttle, cipher, matching_step
 
@@ -50,7 +51,8 @@ def user_data(u):
     return {"username": u.get_username(), "name": u.get_full_name() or u.get_username(),
             "role": "Propriétaire" if u.is_superuser else profile.get_role_display() if profile else "Employé",
             "role_code": "owner" if u.is_superuser else profile.role if profile else "employee",
-            "is_owner": u.is_superuser, "permissions": user_permissions(u)}
+            "is_owner": u.is_superuser, "permissions": user_permissions(u),
+            "avatar_url": avatar_url(u)}
 
 def pending(request):
     value = request.session.get("pending_auth")

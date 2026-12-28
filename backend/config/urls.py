@@ -63,6 +63,7 @@ urlpatterns = [
     path("api/auth/verify/", views.verify_otp),
     path("api/auth/logout/", views.logout_view),
     path("api/account/profile/", account.profile),
+    path("api/account/avatar/", account.avatar),
     path("api/account/password/", account.password),
     path("api/auth/change-initial-password/", views.change_initial_password),
     path("api/employees/options/", employees.employee_options),

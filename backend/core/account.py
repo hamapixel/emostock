@@ -4,10 +4,12 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_http_methods, require_POST
-from .models import AuditEvent, EmployeeProfile, OwnerContact, OwnerSecurity
+from .models import AccountAvatar, AuditEvent, EmployeeProfile, OwnerContact, OwnerSecurity
 from .security import throttle
+from .avatars import prepare_avatar
+import hashlib
 from .views import body, error, user_data
 
 User = get_user_model()
@@ -74,3 +76,46 @@ def password(request):
     update_session_auth_hash(request,u)
     request.session.pop("pending_auth",None)
     return JsonResponse({"ok":True})
+
+
+@require_http_methods(["GET", "POST"])
+def avatar(request):
+    if not permitted(request.user):
+        return error("Authentification requise.", 403)
+    if request.method == "GET":
+        images = AccountAvatar.objects.filter(user=request.user)
+        version = request.GET.get("v")
+        if version is not None:
+            images = images.filter(content_hash=version)
+        data = images.values_list("image_data", flat=True).first()
+        if data is None:
+            return HttpResponse(status=404)
+        response = HttpResponse(bytes(data), content_type="image/jpeg")
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    images = request.FILES.getlist("image")
+    remove = request.POST.get("remove") == "1"
+    if (remove and request.FILES) or (not remove and (len(images) != 1 or len(request.FILES) != 1)):
+        return error("Choisissez une seule photo ou retirez la photo actuelle.")
+    try:
+        data = None if remove else prepare_avatar(images[0])
+    except ValidationError as exc:
+        return error(exc.messages[0])
+
+    with transaction.atomic():
+        u = User.objects.select_for_update().get(pk=request.user.pk)
+        if not permitted(u):
+            return error("Le compte n’est plus disponible.", 403)
+        if remove:
+            AccountAvatar.objects.filter(user=u).delete()
+        else:
+            AccountAvatar.objects.update_or_create(user=u, defaults={
+                "image_data": data, "content_hash": hashlib.sha256(data).hexdigest(),
+            })
+        AuditEvent.objects.create(
+            actor=u, subject=u,
+            action="account.avatar_removed" if remove else "account.avatar_updated",
+        )
+        return JsonResponse({"user": user_data(u)})

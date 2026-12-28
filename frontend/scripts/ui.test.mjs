@@ -312,3 +312,25 @@ test('API releases the previous session on successful logout, then binds the nex
   assert.deepEqual(calls.map(h=>h['X-Emostock-Session']),[undefined,'first',undefined,'second']);
  }finally{globalThis.fetch=original.fetch;if(original.document===undefined)delete globalThis.document;else globalThis.document=original.document}
 }));
+
+test('private avatar fallback displays account initials without a public image URL',async()=>bundledComponent('components/UserAvatar.tsx',m=>{
+ const user={username:'owner',name:'BT SARL',role:'Propriétaire',is_owner:true,permissions:[]};
+ for(const avatar_url of [null,'/api/account/avatar/?v='+'a'.repeat(64)]){
+  const html=renderToStaticMarkup(createElement(m.default,{user:{...user,avatar_url},className:'personal-avatar'}));
+  assert.match(html,/class="user-avatar personal-avatar" aria-hidden="true">BS</);
+  assert.doesNotMatch(html,/<img|\/api\/account\/avatar/);
+ }
+}));
+test('avatar actions permit upload and replacement or removal with explicit mobile-friendly controls',async()=>component('components/AvatarActions.tsx',m=>{
+ const props={busy:false,disabled:false,onFile:()=>{},onRemove:()=>{}};
+ const empty=renderToStaticMarkup(createElement(m.default,{...props,hasPhoto:false}));
+ assert.match(empty,/Ajouter une photo/);
+ assert.match(empty,/accept="image\/jpeg,image\/png,image\/webp"/);
+ assert.doesNotMatch(empty,/Retirer/);
+ const filled=renderToStaticMarkup(createElement(m.default,{...props,hasPhoto:true}));
+ assert.match(filled,/Modifier la photo/);assert.match(filled,/Retirer/);
+ assert.match(renderToStaticMarkup(createElement(m.default,{...props,hasPhoto:true,busy:true})),/aria-busy="true"/);
+ assert.equal(m.validateAvatar({type:'image/jpeg',size:m.MAX_AVATAR_BYTES}),'');
+ assert.ok(m.validateAvatar({type:'image/svg+xml',size:100}));
+ assert.ok(m.validateAvatar({type:'image/png',size:m.MAX_AVATAR_BYTES+1}));
+}));
