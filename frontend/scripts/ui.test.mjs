@@ -351,3 +351,35 @@ test('avatar actions permit upload and replacement or removal with explicit mobi
  assert.ok(m.validateAvatar({type:'image/svg+xml',size:100}));
  assert.ok(m.validateAvatar({type:'image/png',size:m.MAX_AVATAR_BYTES+1}));
 }));
+
+
+test('packaging name is a plain free-text input without lists or suggestions',async()=>bundledComponent('components/PackagingNameSelect.tsx',m=>{
+ const props={value:'Fardeau spécial 24',onChange:()=>{}};
+ const html=renderToStaticMarkup(createElement(m.default,props));
+ assert.match(html,/<input type="text"/);
+ assert.match(html,/aria-label="Libellé du conditionnement"/);
+ assert.match(html,/value="Fardeau spécial 24"/);
+ assert.match(html,/autoComplete="off"/i);
+ assert.doesNotMatch(html,/<select|<option|<datalist|\slist=/);
+ assert.match(html,/maxLength="60"/i);
+ assert.match(renderToStaticMarkup(createElement(m.default,{...props,disabled:true})),/disabled=""/);
+}));
+test('quick product creation offers optional packagings and preserves price permissions',async()=>bundledComponent('Sales.tsx',m=>{
+ const options={categories:[{id:1,name:'Général'}],units:[{id:1,code:'PCS',name:'Pièce'}]};
+ const props={options,canPrice:false,canPurchase:false,onClose:()=>{},onSaved:()=>{}};
+ const html=renderToStaticMarkup(createElement(m.ProductForm,props));
+ assert.match(html,/Conditionnements \(facultatif\)/);
+ assert.match(html,/Ajouter un conditionnement/);
+ assert.doesNotMatch(html,/Prix d’achat|Prix de vente/);
+}));
+
+test('product editor keeps archived definitions out of the main form and exposes edit actions',async()=>bundledComponent('Catalog.tsx',m=>{
+ const opts={categories:[{id:1,name:'Général',active:true}],units:[{id:1,code:'PCS',name:'Pièce',allows_decimal:false,active:true}]};
+ const rights={create:true,edit:true,archive:true,import:true,purchaseView:true,purchaseEdit:true,saleEdit:true};
+ const product={id:1,reference:'A',name:'Produit exemple',category_id:1,unit_id:1,description:'',low_stock_threshold:'0',barcode:'',updated_at:'2026-12-28',packagings:[{id:1,name:'Paquet',factor:'12',barcode:'',active:true},{id:2,name:'Paquet',factor:'100',barcode:'',active:false}]};
+ const html=renderToStaticMarkup(createElement(m.ProductEditor,{opts,rights,product,onBack:()=>{},onSaved:()=>{}}));
+ assert.match(html,/Voir les archives/);
+ assert.equal((html.match(/class="pack-row"/g)||[]).length,1);
+ assert.match(html,/Modifier<\/button>/);
+ assert.match(html,/Ajouter un conditionnement/);
+}));

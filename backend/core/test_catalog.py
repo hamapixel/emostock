@@ -33,6 +33,15 @@ class CatalogTests(TestCase):
         EmployeeProfile.objects.create(user=u,role="warehouse",permissions=rights)
         c=Client(enforce_csrf_checks=True);c.force_login(u);c.get("/api/bootstrap/")
         return c
+    def test_packaging_label_is_freely_entered_and_preserved(self):
+        data=self.payload()
+        data["packagings"][0]["name"]="  Fardeau spécial 24  "
+        data["packagings"][1]["name"]="Emballage de la boutique"
+        product=self.create(data)
+        labels={pack["name"] for pack in product["packagings"]}
+        self.assertEqual(labels,{"Fardeau spécial 24","Emballage de la boutique"})
+        self.assertEqual(set(Packaging.objects.filter(product_id=product["id"]).values_list("name",flat=True)),labels)
+
     def test_seed_units_create_search_details(self):
         self.assertEqual(set(Unit.objects.values_list("code",flat=True)),{"PCS","KG","M","L","G","M²"})
         self.assertFalse(self.unit.allows_decimal)
@@ -129,6 +138,42 @@ class CatalogTests(TestCase):
         self.assertTrue(CatalogBarcode.objects.filter(code="PQ-INT-1").exists())
         d["unit_id"]=Unit.objects.get(code="KG").pk
         self.assertEqual(self.post(f"/api/catalog/products/{p['id']}/",d).status_code,400)
+    def test_replace_pack_definition_preserves_history_and_transfers_barcode(self):
+        p=self.create()
+        old,pq=p["packagings"]
+        endpoint=f"/api/catalog/products/{p['id']}/"
+        form={**p,"expected_updated_at":p["updated_at"],"packagings":[{**old,"factor":"120","replace_definition":True},pq]}
+        r=self.post(endpoint,form)
+        self.assertEqual(r.status_code,200,r.content)
+        result=r.json()["product"]
+        new=next(k for k in result["packagings"] if k["name"]=="Carton" and k["active"])
+        self.assertNotEqual(new["id"],old["id"])
+        self.assertEqual(new["factor"],"120")
+        self.assertTrue(Packaging.objects.filter(pk=old["id"],factor=100,active=False,name="Carton").exists())
+        self.assertEqual(CatalogBarcode.objects.get(code=old["barcode"]).packaging_id,new["id"])
+        self.assertEqual(Packaging.objects.filter(product_id=p["id"]).count(),3)
+        # A stale editor cannot create another version.
+        self.assertEqual(self.post(endpoint,form).status_code,409)
+        # Existing prices alone do not create versions and preserve the active ID.
+        result["packagings"]=[{**x,"sale_price":"61000"} if x["id"]==new["id"] else x for x in result["packagings"]]
+        self.assertEqual(self.post(endpoint,result).status_code,200)
+        self.assertEqual(Packaging.objects.filter(product_id=p["id"]).count(),3)
+        self.assertTrue(Packaging.objects.filter(pk=new["id"],sale_price=61000).exists())
+
+    def test_archived_label_can_be_reused_but_two_active_names_cannot(self):
+        p=self.create()
+        old,pq=p["packagings"]
+        endpoint=f"/api/catalog/products/{p['id']}/"
+        new={"name":"carton","factor":"12","active":True,"barcode":"NEW-CARTON"}
+        # Same exact name from the screenshot, archived + new active.
+        form={**p,"packagings":[{**old,"active":False},pq,new]}
+        r=self.post(endpoint,form);self.assertEqual(r.status_code,200,r.content)
+        result=r.json()["product"]
+        self.assertEqual(Packaging.objects.filter(product_id=p["id"],name__iexact="Carton",active=True).count(),1)
+        result["packagings"]=[{**k,"active":True} if k["id"]==old["id"] else k for k in result["packagings"]]
+        self.assertEqual(self.post(endpoint,result).status_code,400)
+        self.assertFalse(Packaging.objects.get(pk=old["id"]).active)
+
     def test_access_masks_cost_and_prevents_price_write(self):
         p=self.create();c=self.employee(["products.view","products.create"])
         self.assertNotIn("purchase_price",c.get(f"/api/catalog/products/{p['id']}/").json()["product"])

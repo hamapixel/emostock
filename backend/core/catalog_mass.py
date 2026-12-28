@@ -86,7 +86,7 @@ def validate_rows(rows, request, lock=False, uniform_units=False):
             products[p.reference.upper()] = p
     mixed_units=uniform_units and len({p.unit_id for p in products.values()})>1
     pack_maps = {p.pk: {x.pk:x for x in p.packagings.all()} for p in products.values()}
-    names = {p.pk: {x.name.casefold() for x in p.packagings.all()} for p in products.values()}
+    names = {p.pk: {x.name.casefold() for x in p.packagings.all() if x.active} for p in products.values()}
     counts = Counter({p.pk: len(pack_maps[p.pk]) for p in products.values()})
     codes=set()
     for r in rows:
@@ -142,12 +142,21 @@ def validate_rows(rows, request, lock=False, uniform_units=False):
                     fail("Laissez l’identifiant vide pour un nouveau conditionnement.")
                 name = str_field(row,"name",60)
                 result["label"] = name
-                if name.casefold() in names[p.pk]:
-                    fail("Conditionnement déjà présent ou archivé : utilisez MODIFIER ou un autre libellé.")
                 factor = amount(row.get("factor"),"Coefficient",required=True,quantity=True,positive=True,integer=not p.unit.allows_decimal)
+                target = ("add", p.pk, name.casefold())
+                if name.casefold() in names[p.pk]:
+                    existing_pack=next((v for v in pack_maps[p.pk].values() if v.active and v.name.casefold()==name.casefold()),None)
+                    # Grouped additions may explicitly skip existing definitions.
+                    # Preserve all prices, coefficients and codes; do not silently update them.
+                    if uniform_units and row.get("skip_existing") is True and existing_pack and target not in used_targets:
+                        used_targets.add(target)
+                        result["status"]="unchanged"
+                        result["warnings"].append(f"Déjà présent : 1 {existing_pack.name} = {decimal_text(existing_pack.factor)} {p.unit.code}. Aucun changement.")
+                        snapshots.append([p.pk,p.reference,p.updated_at.isoformat(),p.unit_id,snapshot(existing_pack),result["status"]])
+                        continue
+                    fail("Conditionnement actif déjà présent : modifiez la fiche produit ou choisissez un autre libellé.")
                 if counts[p.pk] >= 30:
                     fail("30 conditionnements maximum par produit, archives incluses.")
-                target = ("add", p.pk, name.casefold())
             if target in used_targets:
                 fail("Même cible répétée dans le lot.")
             used_targets.add(target)
@@ -278,7 +287,7 @@ def quick_pack(request,pk):
             if results[0]["errors"]:
                 return error(" ".join(results[0]["errors"]))
             commit_changes(changes,request)
-            pack=Packaging.objects.select_related("barcode_record").get(product=p,name=row["name"].strip())
+            pack=Packaging.objects.select_related("barcode_record").get(product=p,name=row["name"].strip(),active=True)
             return JsonResponse({"packaging":pack_data(pack,allowed(request,"prices.purchase.view"),p.purchase_price)},status=201)
     except IntegrityError:
         return error("Conditionnement ou code-barres déjà utilisé.",409)

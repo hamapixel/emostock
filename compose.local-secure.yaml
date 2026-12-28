@@ -1,0 +1,22 @@
+# PC-only HTTPS; combine with compose.production.yaml (Compose 2.24+).
+# Share the LAN CA and business data, but never bind to a changing Wi-Fi IP.
+services:
+  frontend:
+    ports: !reset []
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      LOCAL_HTTPS_PORT: ${LOCAL_HTTPS_PORT:-8443}
+    ports:
+      - "127.0.0.1:${LOCAL_HTTPS_PORT:-8443}:${LOCAL_HTTPS_PORT:-8443}"
+    volumes:
+      - ./ops/Caddyfile.local:/etc/caddy/Caddyfile:ro
+      - lan_tls_data:/data
+      - lan_tls_config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+volumes:
+  lan_tls_data:
+  lan_tls_config:

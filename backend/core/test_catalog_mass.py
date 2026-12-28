@@ -84,6 +84,30 @@ class CatalogMaintenanceTests(TestCase):
         self.assertEqual(self.group([self.row(factor="12.5")]).json()["stats"]["error"],1)
         self.assertEqual(self.group([self.row(name="paquet")]).json()["stats"]["error"],1)
 
+    def test_group_can_skip_existing_without_overwriting_and_add_missing(self):
+        rows=[self.row(name="Paquet",factor="24",skip_existing=True,sale_price="5000"),
+              self.row(self.p2,name="Paquet",factor="24",skip_existing=True,sale_price="5000")]
+        preview=self.group(rows).json()
+        self.assertEqual(preview["stats"],{"unchanged":1,"create":1})
+        self.assertIn("Aucun changement",preview["results"][0]["warnings"][0])
+        self.assertEqual(self.group(rows,"commit",preview["token"]).status_code,200)
+        self.pack.refresh_from_db()
+        self.assertEqual((self.pack.factor,self.pack.sale_price),(12,4000))
+        self.assertTrue(Packaging.objects.filter(product=self.p2,name="Paquet",factor=24,sale_price=5000).exists())
+
+    def test_group_and_quick_can_add_label_of_archived_pack(self):
+        self.pack.active=False;self.pack.save(update_fields=["active"])
+        rows=[self.row(name="Paquet",factor="24")]
+        token=self.group(rows).json()["token"]
+        self.assertTrue(token)
+        self.assertEqual(self.group(rows,"commit",token).status_code,200)
+        self.assertEqual(Packaging.objects.filter(product=self.p,name="Paquet",active=True).count(),1)
+        self.assertEqual(Packaging.objects.get(pk=self.pack.pk).factor,12)
+        Packaging.objects.filter(product=self.p,name="Paquet").update(active=False)
+        response=self.client.post(f"/api/catalog/products/{self.p.pk}/packaging/",{"name":"Paquet","factor":"30"},content_type="application/json")
+        self.assertEqual(response.status_code,201,response.content)
+        self.assertEqual(response.json()["packaging"]["factor"],"30")
+
     def test_excel_update_by_id_no_archival_and_clear(self):
         result=self.commit_excel([["MODIFIER","AGA",str(self.pack.pk),"Paquet","12","EFFACER","4500",""],
                                   ["BASE","LED","","","","0","600","000100"],
