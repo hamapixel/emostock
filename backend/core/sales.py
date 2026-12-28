@@ -87,6 +87,13 @@ def products(request):
     except ValidationError as exc:return fail_response(exc)
     if not warehouse:return error("Dépôt indisponible.",404)
     q=Product.objects.filter(active=True).select_related("unit","category","barcode_record").prefetch_related("packagings__barcode_record").order_by("name","id")
+    # A resumed draft refreshes its exact product IDs in bounded batches.
+    ids=request.GET.get("ids")
+    if ids is not None:
+        parts=ids.split(",")
+        if len(parts)>100 or any(not part.isascii() or not part.isdigit() or len(part)>16 or int(part)<1 for part in parts):
+            return error("Liste de produits invalide.",400)
+        q=q.filter(pk__in=[int(part) for part in parts])
     search=request.GET.get("q","").strip()[:150]
     if search:q=q.filter(Q(name__icontains=search)|Q(reference__icontains=search)|Q(barcode_record__code__icontains=search)|Q(packagings__barcode_record__code__icontains=search,packagings__active=True)).distinct()
     cat=request.GET.get("category","")

@@ -29,7 +29,7 @@ function Metric({label,value,icon,sub,tone=''}:{label:string;value:string;icon:R
 function QuickAction({icon,label,description,onClick,primary=false}:{icon:ReactNode;label:string;description:string;onClick:()=>void;primary?:boolean}){
   return <button type="button" className={'seller-action'+(primary?' seller-action-primary':'')} onClick={onClick}><span className="seller-action-icon">{icon}</span><span className="seller-action-content"><strong>{label}</strong><small>{description}</small></span><ChevronRight size={18} className="seller-action-arrow"/></button>;
 }
-export default function SellerWorkspace({user,onNavigate,onOpen}:{user:User;onNavigate:(page:Destination)=>void;onOpen:(t:Target)=>void}){
+export default function SellerWorkspace({user,onNavigate,onOpen,saleDraft=false,quoteDraft=false}:{saleDraft?:boolean;quoteDraft?:boolean;user:User;onNavigate:(page:Destination)=>void;onOpen:(t:Target)=>void}){
   const [period,setPeriod]=useState('today'),[data,setData]=useState<Workspace|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[revision,setRevision]=useState(0);
   const today=dateNow();
   const from=period==='week'?dayAgo(today,6):period==='month'?today.slice(0,8)+'01':period==='yesterday'?dayAgo(today,1):today;
@@ -56,8 +56,8 @@ export default function SellerWorkspace({user,onNavigate,onOpen}:{user:User;onNa
       </button>}
     </section>
     <section className="seller-quick"><h2>Opérations rapides</h2><div className="seller-actions">
-      {can(user,'sales.create')&&<QuickAction icon={<ShoppingCart size={22}/>} label="Nouvelle vente" description="Ouvrir le POS" onClick={()=>onNavigate('pos')} primary/>}
-      {can(user,'quotes.manage')&&<QuickAction icon={<FileText size={22}/>} label="Nouvelle proforma" description="Préparer un devis" onClick={()=>onNavigate('new-quote')}/>}
+      {can(user,'sales.create')&&<QuickAction icon={<ShoppingCart size={22}/>} label={saleDraft?'Reprendre la vente':'Nouvelle vente'} description={saleDraft?'Brouillon conservé':'Ouvrir le POS'} onClick={()=>onNavigate('pos')} primary/>}
+      {can(user,'quotes.manage')&&<QuickAction icon={<FileText size={22}/>} label={quoteDraft?'Reprendre la proforma':'Nouvelle proforma'} description={quoteDraft?'Brouillon conservé':'Préparer un devis'} onClick={()=>onNavigate('new-quote')}/>}
       {cashAllowed&&<QuickAction icon={<Wallet size={22}/>} label="Ma caisse" description="Mouvements et clôture" onClick={()=>onNavigate('cash')}/>}
       {can(user,'clients.view')&&<QuickAction icon={<UserRound size={22}/>} label="Clients" description="Fiches et règlements" onClick={()=>onNavigate('clients')}/>}
       {can(user,'clients.view')&&<QuickAction icon={<CreditCard size={22}/>} label="Débiteurs" description="Factures et encaissements" onClick={()=>onNavigate('debtors')}/>}
