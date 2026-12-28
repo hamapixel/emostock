@@ -1,5 +1,9 @@
 /* Login — adaptive to the available viewport height, not the physical diagonal. */
 .login-screen {
+  /* Shared field surface: native autofill must match the surrounding icon box. */
+  --login-field-surface: var(--bg);
+  --login-submit-bg: var(--accent);
+  --login-submit-hover: var(--accent-hover);
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -8,6 +12,11 @@
   position: relative;
   padding: 64px 18px 22px;
   background: radial-gradient(ellipse at 50% 0,#168b6518,transparent 58%),var(--bg);
+}
+/* Preserve a readable white-on-green action in the dark theme. */
+:root[data-theme=dark] .login-screen {
+  --login-submit-bg: #116f58;
+  --login-submit-hover: #0e5c49;
 }
 .login-top {
   position: absolute;
@@ -71,14 +80,39 @@
 .login-form .input-wrap {
   margin-top: 5px;
   min-height: 46px;
+  background: var(--login-field-surface);
+}
+.login-form .input-wrap:focus-within {
+  --login-field-surface: var(--panel);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .login-form .input-wrap input {
   padding: 10px 0;
+  caret-color: var(--text);
 }
-.login-submit {
+.login-form .input-wrap input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+/* Chromium/WebKit paint autofilled inputs with a UA-important background.
+   An inset fill covers that tint without disabling native password managers.
+   :is() keeps the standard selector usable when a prefixed one is unsupported. */
+.login-form .input-wrap input:is(:autofill, :-webkit-autofill) {
+  -webkit-box-shadow: 0 0 0 1000px var(--login-field-surface) inset;
+  box-shadow: 0 0 0 1000px var(--login-field-surface) inset;
+  -webkit-text-fill-color: var(--text);
+  color: var(--text);
+  caret-color: var(--text);
+}
+.login-form .login-submit {
   width: 100%;
   margin-top: 3px;
   min-height: 45px;
+  background: var(--login-submit-bg);
+}
+.login-form .login-submit:hover:not(:disabled) {
+  background: var(--login-submit-hover);
 }
 .secure-note {
   display: flex;
