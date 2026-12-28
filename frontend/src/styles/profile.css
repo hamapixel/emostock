@@ -24,8 +24,8 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 56px;
-  height: 56px;
+  width: 68px;
+  height: 68px;
   border-radius: 14px;
   background: var(--soft);
   color: var(--accent);
@@ -120,4 +120,26 @@
   .personal-profile-identity { gap: 10px; min-width: 0; }
   .personal-profile-identity > div { min-width: 0; overflow-wrap: anywhere; }
   .personal-password-fields .icon-button { min-width: 44px; min-height: 44px; }
+}
+
+.profile-photo-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.profile-photo-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.profile-photo-controls small {
+  color: var(--muted);
+  font-size: .76rem;
+}
+@media (max-width:760px) {
+  .profile-photo-controls { align-items: flex-start; flex-direction: column; }
+  .profile-photo-buttons { width: 100%; }
+  .profile-photo-buttons button { min-height: 44px; }
 }

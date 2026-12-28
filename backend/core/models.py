@@ -28,6 +28,13 @@ class LoginAppearance(models.Model):
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(id=1), name="login_appearance_singleton")]
 
+class AccountAvatar(models.Model):
+    """Private, optimized avatar for one authenticated user."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="account_avatar")
+    image_data = models.BinaryField()
+    content_hash = models.CharField(max_length=64)
+
+
 class OwnerContact(models.Model):
     # Owner's personal contact is separate from company branding and employee phone.
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="owner_contact")

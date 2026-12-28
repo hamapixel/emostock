@@ -776,3 +776,19 @@ label {
   .header-actions { gap: 3px; }
   .topbar .top-company { display: none; }
 }
+
+/* Personal avatar: identical fallback and image geometry in every viewport. */
+.user-avatar {
+  overflow: hidden;
+  flex-shrink: 0;
+  font-weight: 750;
+}
+.user-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.user-avatar.avatar {
+  font-size: .85rem;
+}
