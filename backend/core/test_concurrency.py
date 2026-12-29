@@ -6,7 +6,7 @@ from unittest import skipUnless
 from django.contrib.auth import get_user_model
 from django.db import connection, connections, close_old_connections
 from django.test import Client, TransactionTestCase, override_settings
-from .models import Warehouse, Unit, Category, Product, StockBalance, Sale, SalePayment, StockLedger, CashMovement, EmployeeProfile
+from .models import Warehouse, Unit, Category, Product, StockBalance, Sale, SalePayment, StockLedger, CashMovement, EmployeeProfile, StockAlertEpisode, NotificationRead
 from .permissions import ROLE_DEFAULTS
 
 
@@ -72,3 +72,24 @@ class ConcurrentMutationTests(TransactionTestCase):
         self.assertEqual(Sale.objects.get(pk=pk).paid,600)
         self.assertEqual(SalePayment.objects.count(),1)
         self.assertEqual(CashMovement.objects.count(),1)
+
+    def test_same_notification_read_concurrently_once(self):
+        alert=StockAlertEpisode.objects.create(balance=self.stock,kind="out")
+        barrier=Barrier(2)
+        user=self.sellers[0]
+        def worker(payload):
+            close_old_connections()
+            try:
+                client=Client()
+                client.force_login(user)
+                barrier.wait(timeout=10)
+                r=client.post("/api/notifications/read/",payload,content_type="application/json")
+                return r.status_code,r.content
+            finally:
+                connections.close_all()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results=list(pool.map(worker,[{"source":"stock","id":alert.pk},{"all":True}]))
+        self.assertEqual(sorted(r[0] for r in results),[200,200],results)
+        self.assertEqual(NotificationRead.objects.filter(user=user,stock_alert=alert).count(),1)
+        alert.refresh_from_db()
+        self.assertIsNone(alert.resolved_at)
