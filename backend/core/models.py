@@ -335,6 +335,32 @@ class CashSession(models.Model):
             models.CheckConstraint(condition=models.Q(status="open",closed_at__isnull=True,closed_by__isnull=True,counted_amount__isnull=True,expected_at_close__isnull=True,difference__isnull=True)|models.Q(status="closed",closed_at__isnull=False,closed_by__isnull=False,counted_amount__gte=0,expected_at_close__gte=0,difference__isnull=False),name="cash_session_close_fields"),
         ]
 
+class NotificationRead(models.Model):
+    """A personal reading receipt, separate from the business alert's resolution."""
+    class Source(models.TextChoices):
+        STOCK = "stock", "Stock"
+        CASH_OVERDUE = "cash_overdue", "Caisse non clôturée"
+        CASH_DIFFERENCE = "cash_difference", "Écart de caisse"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notification_reads")
+    source = models.CharField(max_length=20, choices=Source.choices)
+    stock_alert = models.ForeignKey(StockAlertEpisode, null=True, blank=True, on_delete=models.CASCADE)
+    cash_session = models.ForeignKey(CashSession, null=True, blank=True, on_delete=models.CASCADE)
+    read_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-read_at", "-id"]
+        constraints = [
+            models.CheckConstraint(condition=(
+                models.Q(source="stock", stock_alert__isnull=False, cash_session__isnull=True)
+                | models.Q(source__in=["cash_overdue","cash_difference"], stock_alert__isnull=True, cash_session__isnull=False)
+            ), name="notification_read_source_valid"),
+            models.UniqueConstraint(fields=["user","stock_alert"], condition=models.Q(stock_alert__isnull=False), name="notification_read_stock_unique"),
+            models.UniqueConstraint(fields=["user","cash_session","source"], condition=models.Q(cash_session__isnull=False), name="notification_read_cash_unique"),
+        ]
+        indexes = [models.Index(fields=["user","-read_at"], name="notification_reads_user_date")]
+
+
 class CashMovement(models.Model):
     class Kind(models.TextChoices):
         DEPOSIT = "deposit", "Apport de caisse"

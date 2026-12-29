@@ -400,3 +400,26 @@ test('product editor keeps archived definitions out of the main form and exposes
  assert.match(html,/Modifier<\/button>/);
  assert.match(html,/Ajouter un conditionnement/);
 }));
+
+test('notification tabs distinguish read and unread and mark all is an explicit action',async()=>bundledComponent('components/NotificationCenter.tsx',m=>{
+ const html=renderToStaticMarkup(createElement(m.NotificationFilters,{view:'unread',unread:12,read:3,onChange:()=>{},onMarkAll:()=>{},disabled:false}));
+ assert.match(html,/aria-pressed="true">Non lues <span>12/);
+ assert.match(html,/aria-pressed="false">Lues <span>3/);
+ assert.match(html,/Tout marquer comme lu/);
+ const read=renderToStaticMarkup(createElement(m.NotificationFilters,{view:'read',unread:0,read:15,onChange:()=>{},onMarkAll:()=>{},disabled:false}));
+ assert.match(read,/aria-pressed="true">Lues <span>15/);
+ assert.doesNotMatch(read,/Tout marquer comme lu/);
+}));
+test('notification reading action is separate from opening details and resolved history is preserved',async()=>bundledComponent('components/NotificationCenter.tsx',m=>{
+ const base={id:1,source:'stock',kind:'out',product:'Ampoule',warehouse:'Dépôt principal',quantity:'0',threshold:'10',unit:'PCS',date:'2026-12-29T09:00:00Z',read_at:null,active:true};
+ const props={onDetails:()=>{},onRead:()=>{},disabled:false};
+ const unread=renderToStaticMarkup(createElement(m.NotificationRow,{...props,alert:base}));
+ assert.match(unread,/Non lue/);
+ assert.match(unread,/Marquer comme lue : Rupture de stock · Ampoule/);
+ assert.equal((unread.match(/<button /g)||[]).length,2);
+ const read=renderToStaticMarkup(createElement(m.NotificationRow,{...props,alert:{...base,read_at:'2026-12-29T12:00:00Z',active:false}}));
+ assert.match(read,/Résolue/);
+ assert.match(read,/notification-read-date/);
+ assert.doesNotMatch(read,/Marquer comme lue/);
+ assert.equal((read.match(/<button /g)||[]).length,1);
+}));
