@@ -46,11 +46,13 @@ export class PosDraftSession<T> {
   }
 
   // A logout is not a navigation: no draft crosses an authenticated session.
-  async end(confirm: () => Promise<boolean>, action: () => Promise<void>) {
+  async end(confirm: (hasWork: boolean) => Promise<boolean>, action: () => Promise<void>) {
     if (this.pending || this.active?.busy()) return false;
     this.pending = true;
     try {
-      if (this.hasWork && !await confirm()) return false;
+      // Always ask, even when the session has no draft. Never discard an
+      // in-progress commercial operation if it became busy during the dialog.
+      if (!await confirm(this.hasWork) || this.active?.busy()) return false;
       await action();
       this.clear();
       return true;
