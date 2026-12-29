@@ -252,12 +252,44 @@ test('busy validation and concurrent navigation cannot lose or duplicate a draft
 test('logout alerts about retained drafts, clears them on success and leaves them intact on cancel or failure',async()=>component('posDrafts.ts',async m=>{
  const session=new m.PosDraftSession();const off=session.register(activeDraft('sale',draftFixture,'keep'));await session.leave(()=>{});off();
  let signedOut=0;
- assert.equal(await session.end(async()=>false,async()=>{signedOut++}),false);assert.equal(session.hasWork,true);
+ assert.equal(await session.end(async hasWork=>{assert.equal(hasWork,true);return false},async()=>{signedOut++}),false);assert.equal(session.hasWork,true);
  await assert.rejects(session.end(async()=>true,async()=>{throw Error('network')}));assert.equal(session.hasWork,true);
  assert.equal(await session.end(async()=>true,async()=>{signedOut++}),true);
  assert.equal(signedOut,1);assert.equal(session.hasWork,false);assert.equal(new m.PosDraftSession().has('sale'),false);
 }));
 
+test('logout always confirms even when there are no commercial drafts',async()=>component('posDrafts.ts',async m=>{
+ const session=new m.PosDraftSession();
+ let confirmations=0,signedOut=0;
+ assert.equal(await session.end(async hasWork=>{assert.equal(hasWork,false);confirmations++;return false},async()=>{signedOut++}),false);
+ assert.equal(signedOut,0);
+ assert.equal(await session.end(async hasWork=>{assert.equal(hasWork,false);confirmations++;return true},async()=>{signedOut++}),true);
+ assert.equal(confirmations,2);assert.equal(signedOut,1);
+}));
+test('logout prevents duplicate prompts and protects a busy commercial operation',async()=>component('posDrafts.ts',async m=>{
+ const session=new m.PosDraftSession();
+ let resolve,signedOut=0,prompts=0;
+ const flags={dirty:false,busy:false};
+ const off=session.register(activeDraft('sale',draftFixture,'keep',flags));
+ const pending=session.end(hasWork=>{assert.equal(hasWork,false);prompts++;return new Promise(r=>{resolve=r})},async()=>{signedOut++});
+ assert.equal(await session.end(async()=>{prompts++;return true},async()=>{signedOut++}),false);
+ flags.busy=true;
+ resolve(true);
+ assert.equal(await pending,false);
+ assert.equal(await session.end(async()=>{prompts++;return true},async()=>{signedOut++}),false);
+ assert.equal(prompts,1);assert.equal(signedOut,0);off();
+ assert.equal(await session.end(async()=>true,async()=>{signedOut++}),true);
+ assert.equal(signedOut,1);
+}));
+test('shared logout confirmation has explicit safe choices and draft-aware text',async()=>{
+ const source=await readFile(new URL('../src/App.tsx',import.meta.url),'utf8');
+ assert.match(source,/drafts\.end\(async hasWork=>/);
+ assert.match(source,/text:hasWork\?'Les brouillons non validés seront effacés/);
+ assert.match(source,/confirmButtonText:'Se déconnecter'/);
+ assert.match(source,/cancelButtonText:'Rester connecté'/);
+ assert.match(source,/showCancelButton:true/);
+ assert.match(source,/focusCancel:true/);
+});
 test('resumed stock refresh preserves manual prices and quantities, identifies missing products and packaging',async()=>component('posDrafts.ts',m=>{
  const [line]=draftFixture.cart;
  const [updated]=m.refreshDraftLines([line],[{...line.product,stock:'12',price:'900',packagings:[]}]);
